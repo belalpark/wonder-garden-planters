@@ -1,13 +1,28 @@
 // Adds ?v=<version> to every local file the page loads, so a browser never mixes files from two versions.
-// usage: node tools/stamp.mjs <folder> <version>
+// With --csp it also writes a Content-Security-Policy into index.html: GitHub Pages cannot send that header, and
+// the artifact copy of the page must not carry it because the artifact viewer sets its own.
+// usage: node tools/stamp.mjs <folder> <version> [--csp]
 import fs from 'node:fs';
 import path from 'node:path';
 
-const [dir, version] = process.argv.slice(2);
-if (!dir || !/^[\w.-]+$/.test(version || '')) {
-  console.error('usage: node tools/stamp.mjs <folder> <version>');
+const [dir, version, flag] = process.argv.slice(2);
+if (!dir || !/^[\w.-]+$/.test(version || '') || (flag && flag !== '--csp')) {
+  console.error('usage: node tools/stamp.mjs <folder> <version> [--csp]');
   process.exit(2);
 }
+const CDNS = 'https://cdn.jsdelivr.net https://unpkg.com';
+const CSP = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' ${CDNS}`,   // inline: the CDN probe, the import map and the clock
+  "style-src 'self' 'unsafe-inline'",
+  `font-src ${CDNS}`,
+  "img-src 'self' data: blob:",
+  `connect-src 'self' ${CDNS}`,
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ');
 const q = '?v=' + version;
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => {
   const p = path.join(d, e.name);
@@ -21,11 +36,17 @@ const edit = (file, fn) => {
 };
 const local = String.raw`(?!https?:|\/\/|data:|blob:)`;
 const importRe = new RegExp(String.raw`(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(['"])${local}(\.{1,2}\/[^'"?#]+\.js)\2`, 'g');
-const assetRe = new RegExp(String.raw`(['"(])${local}((?:\.\.\/)?(?:img|data|css|js)\/[^'"()?#\s]+\.(?:webp|png|jpe?g|svg|json|css|js|woff2))(?=['")])`, 'g');
+const assetRe = new RegExp(String.raw`(['"(,])${local}((?:\.\.\/)?(?:img|data|css|js)\/[^'"()?#\s,]+\.(?:webp|png|jpe?g|svg|json|css|js|woff2))(?=['")\s,])`, 'g');
 
 for (const file of walk(dir)) {
   const ext = path.extname(file);
   if (ext === '.js') edit(file, (s) => s.replace(importRe, (m, a, quote, p) => `${a}${quote}${p}${q}${quote}`).replace(assetRe, (m, a, p) => a + p + q));
   else if (ext === '.html' || ext === '.css') edit(file, (s) => s.replace(assetRe, (m, a, p) => a + p + q));
 }
-console.log(`stamped ${changed} files with ${q}`);
+if (flag === '--csp') {
+  edit(path.join(dir, 'index.html'), (h) => {
+    if (h.includes('http-equiv="Content-Security-Policy"')) return h;
+    return h.replace('<meta charset="utf-8">\n', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${CSP}">\n`);
+  });
+}
+console.log(`stamped ${changed} files with ${q}${flag ? ' and a security policy' : ''}`);

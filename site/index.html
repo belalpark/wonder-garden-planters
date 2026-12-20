@@ -2,82 +2,165 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>محاكاة ري الأحواض</title>
-<meta name="claude:search" content="صفحة تفاعلية ثلاثية الأبعاد لأربعة أحواض زراعية عند مدخل وندر قاردن. اضغط على حوض لعرض عيّنة مقطوعة منه تُظهر الطبقات: تربة 40 سم، حصى 70 سم، مشمع بولي إيثيلين، جدار بلوك. زر الري يختصر مدة الري في 6 ثوانٍ ويبيّن كم تتشرب التربة وكم يطفح من فوق الحافة. الأرقام تقديرية والافتراضات قابلة للتعديل.">
+<title>محاكاة ري أحواض المدخل، وندر قاردن</title>
+<meta name="description" content="صفحة تفاعلية ثلاثية الأبعاد لأربعة أحواض عند مدخل وندر قاردن في بوليفارد سيتي بالرياض: طبقات الحوض كما نُفذت مع صور من الموقع، ومشهد ري بالخرطوم تُختصر مدته في 6 ثوانٍ.">
+<meta name="claude:search" content="صفحة تفاعلية ثلاثية الأبعاد لأربعة أحواض زراعية عند مدخل وندر قاردن في بوليفارد سيتي بالرياض، من AITCO. اضغط على حوض لعرض عيّنة مقطوعة منه، ثم منظور الطبقات: تربة 40 سم، حصى 70 سم، مشمع بولي إيثيلين 400 ميكرون، جدار بلوك 110 سم، ماسورة تصريف، قاعدة أسفلت، ولكل طبقة صورة من الموقع. مشهد الري يختصر مدة الري بالخرطوم في 6 ثوانٍ ويبيّن كم تتشرب التربة وكم يطفح من فوق الحافة. الأرقام تقديرية والافتراضات قابلة للتعديل.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#15191b">
+<link rel="canonical" href="https://wondergarden.aitcosa.net/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:site_name" content="AITCO">
+<meta property="og:title" content="محاكاة ري أحواض المدخل، وندر قاردن">
+<meta property="og:description" content="طبقات الحوض كما نُفذت مع صور من الموقع، ومشهد ري بالخرطوم تُختصر مدته في 6 ثوانٍ.">
+<meta property="og:url" content="https://wondergarden.aitcosa.net/">
+<meta property="og:image" content="https://wondergarden.aitcosa.net/img/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
+<link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="stylesheet" href="css/app.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"محاكاة ري أحواض المدخل، وندر قاردن","inLanguage":"ar","url":"https://wondergarden.aitcosa.net/","about":{"@type":"Place","name":"وندر قاردن، بوليفارد سيتي، الرياض"},"publisher":{"@type":"Organization","name":"AITCO","url":"https://aitcosa.com/"}}</script>
 </head>
 <body>
+<header class="top">
+  <div class="brand"><img src="img/aitco.png" alt="AITCO" width="215" height="96"></div>
+  <div class="cell project">
+    <h1>وندر قاردن</h1>
+    <p class="sub"><span class="sub-d">محاكاة ري أحواض المدخل</span><span class="sub-m">بوليفارد سيتي، الرياض</span></p>
+  </div>
+  <p class="cell place">بوليفارد سيتي، الرياض</p>
+  <div class="cell when">
+    <p class="dates"><span><span class="weekday" id="weekday"></span><span id="date"></span></span><span class="hijri" id="hijri"></span></p>
+    <p class="time"><time id="time"></time></p>
+  </div>
+</header>
+<noscript><p class="noscript">تحتاج هذه الصفحة إلى تشغيل JavaScript لعرض الأحواض ثلاثية الأبعاد ومشهد الري.</p></noscript>
 <main class="app">
   <section class="garden" aria-label="مخطط الحديقة ثلاثي الأبعاد">
     <canvas id="g" tabindex="0" aria-label="مشهد ثلاثي الأبعاد لأحواض المدخل. اسحب للدوران وقرّب للتكبير، أو اختر الحوض من القائمة في لوحة التفاصيل."></canvas>
     <div class="tags" id="tags"></div>
-    <div class="garden-title">
-      <h1>أحواض المدخل، وندر قاردن</h1>
-      <p>اسحب للدوران، قرّب بالعجلة أو بإصبعين، واضغط على حوض</p>
-    </div>
+    <p class="hint">اسحب للدوران، قرّب بالعجلة أو بإصبعين، واضغط على حوض</p>
     <p class="notice">محاكاة توضيحية. الأحواض الأربعة من المخطط التنفيذي وصور الموقع، وبقية المخطط خطوط على الأرض. مواضع الدهان الفيروزي تقريبية.</p>
     <button class="viewbtn" id="home" type="button">المنظر العام</button>
     <div class="loader" id="loader" role="status">جارٍ تجهيز المشهد</div>
   </section>
 
-  <section class="sheet" aria-label="تفاصيل الحوض">
-    <header class="title">
+  <section class="sheet" id="sheet" aria-label="تفاصيل الحوض">
+    <div class="title">
       <div class="big num" id="tag">P03</div>
       <label>الحوض المعروض
         <select id="sel"></select>
       </label>
       <dl class="facts" id="facts"></dl>
-    </header>
-
-    <div class="cut" id="cut">
-      <canvas id="d" tabindex="0" aria-label="عيّنة مقطوعة من الحوض تُظهر الطبقات. اسحب للدوران."></canvas>
-      <div class="keys" id="keys"></div>
-      <p class="cut-caption">عيّنة مقطوعة من الحوض. القياسات بالسنتيمتر.</p>
     </div>
 
-    <div class="control">
-      <button class="go" id="go" type="button" data-on="0">ري</button>
-      <div class="clock">
-        <p id="clock"></p>
-        <div class="track" aria-hidden="true"><i id="prog"></i></div>
-      </div>
+    <div class="tabs" role="tablist" aria-label="أقسام التفاصيل">
+      <button type="button" role="tab" id="t-planter" aria-controls="v-planter" aria-selected="true">الحوض</button>
+      <button type="button" role="tab" id="t-layers" aria-controls="v-layers" aria-selected="false" tabindex="-1">الطبقات والمشمع</button>
+      <button type="button" role="tab" id="t-water" aria-controls="v-water" aria-selected="false" tabindex="-1">مشهد الري</button>
     </div>
 
-    <section class="block" aria-labelledby="h-bal">
-      <h2 id="h-bal">أين يذهب ماء الرية</h2>
-      <p class="lead" id="lead"></p>
-      <div class="bar" id="bar" role="img" aria-label="توزيع ماء الرية"></div>
-      <ul class="rows" id="rows"></ul>
-    </section>
-
-    <section class="block" aria-labelledby="h-lay">
-      <h2 id="h-lay">الطبقات في القطاع</h2>
-      <ol class="layers" id="layers"></ol>
-    </section>
-
-    <section class="block" aria-labelledby="h-as">
-      <h2 id="h-as">افتراضات الري <span class="chip assume">عدّلها بقيم الموقع</span></h2>
-      <div class="sliders">
-        <label>مدة ري هذا الحوض <output class="num" id="o-min"></output>
-          <input type="range" id="s-min" min="1" max="60" step="1"></label>
-        <label>تدفق الخرطوم <output class="num" id="o-flow"></output>
-          <input type="range" id="s-flow" min="10" max="150" step="5"></label>
-        <label>تشرّب التربة <output class="num" id="o-int"></output>
-          <input type="range" id="s-int" min="5" max="60" step="1"></label>
+    <section class="view" id="v-planter" role="tabpanel" aria-labelledby="t-planter">
+      <div class="stage" id="stage-planter">
+        <div class="cut" id="cut" data-mode="planter">
+          <canvas id="d" tabindex="0" aria-label="عيّنة مقطوعة من الحوض تُظهر الطبقات. اسحب للدوران."></canvas>
+          <div class="keys" id="keys"></div>
+          <p class="cut-caption">عيّنة مقطوعة من الحوض. القياسات بالسنتيمتر.</p>
+        </div>
       </div>
-      <details>
-        <summary>كيف حُسبت الأرقام</summary>
-        <p>الماء المصبوب = تدفق الخرطوم × المدة. تتشرب التربة بمعدل ثابت من المساحة المبتلة، ويحتجز السطح 3 مم، والزائد يطفح من فوق الحافة لأن التربة في مستوى الغطاء. لا يمر ماء من المشمع، وهذه فرضية السيناريو المعروض.</p>
-        <p>لا نعرف كم ينتشر الماء على السطح قبل أن يصل إلى الحافة، فحُسب حدّان: أعلى إذا طفح فائض كل جزء فور ريّه، وأدنى إذا انتشر الماء على سطح الحوض كله أولاً. الرقم المعروض متوسطهما والمدى مذكور معه.</p>
-        <p>معدل التشرّب الافتراضي 25 مم/ساعة يقع في نطاق التربة الطميية الرملية (20 إلى 30 مم/ساعة) في جدول منظمة الأغذية والزراعة: Irrigation Water Management, Irrigation Methods, Annex 2, Table 7 (fao.org/3/s8684e/s8684e0a.htm). مدة الري وتدفق الخرطوم افتراضان إلى أن تُقاسا في الموقع.</p>
-        <p>المحاكاة تشرح آلية خروج الماء من فوق الحافة بأرقام تقديرية، وليست اختباراً ميدانياً.</p>
-      </details>
+      <ol class="legend" id="legend"></ol>
+      <p class="note">المشمع مرسوم أسمك من حقيقته ليظهر، وموضع الماسورة على طول الجدار توضيحي.</p>
+    </section>
+
+    <section class="view" id="v-layers" role="tabpanel" aria-labelledby="t-layers" hidden>
+      <p class="intro">منظور لعيّنة من جدار الحوض، كل طبقة مقطوعة أقصر من التي تحتها لتظهر. اضغط على طبقة لترى صورتها من الموقع.</p>
+      <div class="persp" id="persp">
+        <img id="persp-img" src="img/layers_1600.webp" srcset="img/layers_960.webp 960w,img/layers_1600.webp 1600w" sizes="(max-width: 760px) 100vw, 46vw" width="1600" height="1000" alt="منظور مقطوع لجدار حوض: تربة زراعية بنباتات مزهرة فوق طبقة حصى، ومشمع أبيض يبطّن القاع ووجه الجدار حتى أسفل الغطاء، وماسورة تصريف تحت المشمع، وجدار بلوك بغطاء، وقاعدة أسفلت.">
+        <canvas id="persp-mask" aria-hidden="true"></canvas>
+        <div class="marks" id="marks" aria-hidden="true"></div>
+      </div>
+      <div class="picker" id="picker" role="group" aria-label="اختر طبقة"></div>
+      <figure class="evidence" id="evidence">
+        <img id="ev-img" src="img/photos/liner.webp" alt="" width="960" height="375">
+        <figcaption>
+          <p class="ttl" id="ev-title"></p>
+          <p id="ev-text"></p>
+          <p class="src" id="ev-src"></p>
+        </figcaption>
+      </figure>
+      <p class="note">المنظور رسم توضيحي بالأبعاد التي أفاد بها مهندس الموقع، والمشمع فيه أسمك من حقيقته ليظهر.</p>
+    </section>
+
+    <section class="view" id="v-water" role="tabpanel" aria-labelledby="t-water" hidden>
+      <div class="stage" id="stage-water"></div>
+      <div class="control">
+        <button class="go" id="go" type="button" data-on="0">ري</button>
+        <div class="clock">
+          <p id="clock"></p>
+          <div class="track" aria-hidden="true"><i id="prog"></i></div>
+        </div>
+      </div>
+
+      <section class="block" aria-labelledby="h-bal">
+        <h2 id="h-bal">أين يذهب ماء الرية</h2>
+        <p class="lead" id="lead"></p>
+        <div class="bar" id="bar" role="img" aria-label="توزيع ماء الرية"></div>
+        <ul class="rows" id="rows"></ul>
+        <figure class="evidence field">
+          <img src="img/photos/water.webp" width="760" height="844" alt="عامل يرش الماء بخرطوم برأس رش على حوض فيه عشب وزهور بيضاء، وغطاء الجدار مبتل، وعلى الصورة ختم التاريخ والوقت.">
+          <figcaption>
+            <p class="ttl">الري في الموقع</p>
+            <p>ري يدوي بخرطوم برأس رش، كما يفترض هذا المشهد.</p>
+            <p class="src">صورة من الموقع بتاريخ 20 ديسمبر 2026 الساعة 7:34 صباحاً بحسب ختمها.</p>
+          </figcaption>
+        </figure>
+      </section>
+
+      <section class="block" aria-labelledby="h-as">
+        <h2 id="h-as">افتراضات الري <small>عدّلها بقيم الموقع</small></h2>
+        <div class="sliders">
+          <label>مدة ري هذا الحوض <output class="num" id="o-min"></output>
+            <input type="range" id="s-min" min="1" max="60" step="1"></label>
+          <label>تدفق الخرطوم <output class="num" id="o-flow"></output>
+            <input type="range" id="s-flow" min="10" max="150" step="5"></label>
+          <label>تشرّب التربة <output class="num" id="o-int"></output>
+            <input type="range" id="s-int" min="5" max="60" step="1"></label>
+        </div>
+        <details>
+          <summary>كيف حُسبت الأرقام</summary>
+          <p>الماء المصبوب = تدفق الخرطوم × المدة. تتشرب التربة بمعدل ثابت من المساحة المبتلة، ويحتجز السطح 3 مم، والزائد يطفح من فوق الحافة. لا يمر ماء من المشمع، وهذه فرضية السيناريو المعروض.</p>
+          <p>لا نعرف كم ينتشر الماء على السطح قبل أن يصل إلى الحافة، فحُسب حدّان: أعلى إذا طفح فائض كل جزء فور ريّه، وأدنى إذا انتشر الماء على سطح الحوض كله أولاً. الرقم المعروض متوسطهما والمدى مذكور معه.</p>
+          <p>معدل التشرّب الافتراضي 25 مم/ساعة يقع في نطاق التربة الطميية الرملية (20 إلى 30 مم/ساعة) في جدول منظمة الأغذية والزراعة: Irrigation Water Management, Irrigation Methods, Annex 2, Table 7 (fao.org/3/s8684e/s8684e0a.htm). مدة الري وتدفق الخرطوم افتراضان إلى أن تُقاسا في الموقع.</p>
+          <p>المحاكاة تشرح آلية خروج الماء من فوق الحافة بأرقام تقديرية، وليست اختباراً ميدانياً.</p>
+        </details>
+      </section>
     </section>
     <p class="foot" id="foot"></p>
   </section>
 </main>
+<script>
+// Today's date and the time in the title block, in Riyadh time whatever the viewer's own time zone.
+(function () {
+  var tz = 'Asia/Riyadh';
+  function f(loc, o) { o.timeZone = tz; try { return new Intl.DateTimeFormat(loc, o); } catch (e) { return null; } }
+  var wd = f('ar-SA-u-ca-gregory-nu-latn', { weekday: 'long' }), day = f('ar-SA-u-ca-gregory-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }),
+      hij = f('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }), clk = f('ar-SA-u-nu-latn', { hour: 'numeric', minute: '2-digit', hour12: true });
+  function set(id, fmt, now) { var e = document.getElementById(id); if (e && fmt) e.textContent = fmt.format(now); }
+  function tick() {
+    var now = new Date();
+    set('weekday', wd, now); set('date', day, now); set('hijri', hij, now); set('time', clk, now);
+    if (wd) document.getElementById('weekday').textContent += '، ';
+    document.getElementById('time').setAttribute('datetime', now.toISOString());
+    setTimeout(tick, 60500 - (now.getSeconds() * 1000 + now.getMilliseconds()));
+  }
+  tick();
+})();
+</script>
 <script>
 // three.js (r170) and its orbit controls come from a public CDN: jsdelivr first, unpkg if that one does not
 // answer. The import map is written once it is known which of them serves the library, then the page starts.

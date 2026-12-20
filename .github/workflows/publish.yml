@@ -19,14 +19,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Water model tests
-        run: node test/sim.test.mjs
+      - name: Tests (water model, layer map)
+        run: |
+          node test/sim.test.mjs
+          node test/layers-map.test.mjs
 
       - name: Build the published folder
         run: |
           rm -rf public
           cp -r site public
-          node tools/stamp.mjs public "${GITHUB_SHA::10}"
+          node tools/stamp.mjs public "${GITHUB_SHA::10}" --csp
           echo "wondergarden.aitcosa.net" > public/CNAME
           touch public/.nojekyll
           printf '{"commit":"%s","built":"%s"}\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > public/build-info.json

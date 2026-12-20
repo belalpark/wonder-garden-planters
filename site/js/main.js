@@ -1,4 +1,4 @@
-// Page logic: two 3D views, selection, the watering run and the numbers beside it.
+// Page logic: two 3D views, the three views of the sheet, selection, the watering run and the numbers beside it.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeTextures, makeMaterials } from './mat.js';
@@ -6,6 +6,7 @@ import { makeKit, buildGarden, makeSky, loadSky, FEATURED, DATA } from './garden
 import { makeDetail } from './detail.js';
 import { simulate, at, wetDepthCm, defaultDuration, DEFAULTS } from './sim.js';
 import { toW, WALL_H } from './const.js';
+import { makeLayers, LAYERS } from './layers.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -14,7 +15,8 @@ const TREES = { ginkgo: 'جنكة', birch: 'بتولا بيضاء', maple: 'قي
 const RUN_MS = 6000, AFTER_MS = 2600;
 const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const state = { sel: 'P03', flow: DEFAULTS.flow, intake: DEFAULTS.intake, minutes: {} };
+const state = { sel: 'P03', tab: 'planter', layer: 'liner', flow: DEFAULTS.flow, intake: DEFAULTS.intake, minutes: {} };
+const TABS = ['planter', 'layers', 'water'];
 const hook = { clock: null };   // automated checks set hook.clock to hold the watering run at one moment
 
 function makeRenderer(canvas, alpha) {
@@ -27,6 +29,8 @@ function makeRenderer(canvas, alpha) {
 
 async function start(saved) {
   if (saved && FEATURED.includes(saved.sel)) Object.assign(state, saved);
+  const asked = location.hash.slice(1);
+  if (TABS.includes(asked)) state.tab = asked;
   window.claude?.hot?.snapshot?.(() => state);
   const loader = $('#loader'), pause = () => new Promise((r) => setTimeout(r, 0));
   const gCanvas = $('#g'), dCanvas = $('#d'), gardenEl = $('.garden'), cutEl = $('#cut');
@@ -52,7 +56,6 @@ async function start(saved) {
     sc.environment = pm.fromScene(es, 0, 1, 2500).texture; sc.environmentIntensity = sc === garden.scene ? 0.7 : 0.85; pm.dispose();
   }
 
-  // ---------- cameras and controls ----------
   const gCam = new THREE.PerspectiveCamera(38, 1, 0.3, 2600), dCam = new THREE.PerspectiveCamera(30, 1, 0.2, 500);
   // The opening view looks in from the entrance side, from the distance that fits the four planters in the pane.
   const HOME = { pos: new THREE.Vector3(23, 13.5, 31), target: new THREE.Vector3(0, 0.9, -0.5), dir: new THREE.Vector3(23, 12.6, 32.5).normalize() };
@@ -113,25 +116,26 @@ async function start(saved) {
     dCam.position.copy(target).addScaledVector(dir, dist); dCtl.target.copy(target); dCtl.update(); dDirty = true;
   }
 
-  // ---------- panel ----------
   const sel = $('#sel');
   for (const k of kits) { const o = el('option', '', 'الحوض ' + k.id); o.value = k.id; sel.append(o); }
   sel.addEventListener('change', () => select(sel.value, true));
   const tags = {}; const tagBox = $('#tags');
   for (const k of kits) { const b = el('button', 'tagbtn', k.id); b.type = 'button'; b.setAttribute('aria-label', 'اعرض تفاصيل الحوض ' + k.id); b.addEventListener('click', () => select(k.id, true)); tagBox.append(b); tags[k.id] = b; }
 
-  const LAYERS = [
-    ['soil', 'تربة زراعية، 40 سم', 'إفادة الموقع'],
-    ['gravel', 'حصى، 70 سم', 'إفادة الموقع'],
-    ['liner', 'مشمع بولي إيثيلين 400 ميكرون حتى أسفل الغطاء، مرسوم أسمك من حقيقته ليظهر', 'إفادة الموقع'],
-    ['wall', 'جدار بلوك من خمسة مداميك وغطاء، ارتفاعه 110 سم وسماكته 38 سم', 'من المخطط والصور'],
-    ['pipe', 'ماسورة تصريف 6 بوصة أسفل الحوض تحت المشمع، تخرج من وجه أول مدماك. موضعها على طول الجدار هنا توضيحي', 'إفادة الموقع'],
-    ['asphalt', 'قاعدة أسفلت', 'إفادة الموقع'],
-  ];
-  const layersEl = $('#layers'), keysEl = $('#keys'), keyEls = {};
-  LAYERS.forEach(([key, text, src], i) => {
-    const li = el('li'); li.append(el('span', 'k num', String(i + 1))); const d = el('div', '', text + ' '); d.append(el('span', 'chip', src)); li.append(d); layersEl.append(li);
-    keyEls[key] = el('span', 'key num', String(i + 1)); keysEl.append(keyEls[key]);
+  const layers = makeLayers({
+    figure: $('#persp'), img: $('#persp-img'), mask: $('#persp-mask'), marks: $('#marks'), picker: $('#picker'),
+    ev: { img: $('#ev-img'), title: $('#ev-title'), text: $('#ev-text'), src: $('#ev-src') },
+    onPick: (k) => { state.layer = k; },
+  });
+  layers.pick(LAYERS.some((L) => L.key === state.layer) ? state.layer : 'liner');
+  const legendEl = $('#legend'), keysEl = $('#keys'), keyEls = {};
+  LAYERS.forEach((L, i) => {
+    const b = el('button'); b.type = 'button';
+    b.append(el('span', 'k num', String(i + 1)), el('span', '', L.legend), el('span', 'go-photo', 'صورة الموقع'));
+    b.setAttribute('aria-label', L.legend + '. اعرض صورتها من الموقع');
+    b.addEventListener('click', () => { layers.pick(L.key); showTab('layers', true); });
+    const li = el('li'); li.append(b); legendEl.append(li);
+    keyEls[L.key] = el('span', 'key num', String(i + 1)); keysEl.append(keyEls[L.key]);
   });
   const dimEls = { dGravel: el('span', 'dim num', '70'), dSoil: el('span', 'dim num', '40'), dTotal: el('span', 'dim num', '110') };
   const callSpill = el('span', 'call over', 'الماء يطفح من فوق الحافة'), callWet = el('span', 'call', '');
@@ -189,7 +193,6 @@ async function start(saved) {
     lead.append('أقصى ما يتشربه سطح الحوض كله ', N(fmt(run.intakeCapacity)), ' لتر في الدقيقة، والخرطوم يصب ', N(fmt(p.flow)), '.');
   }
 
-  // ---------- the watering run ----------
   const sim = { phase: 'idle', t0: 0, run: null, p: null, xStop: 0, x: 0 };
   const go = $('#go'), clock = $('#clock'), prog = $('#prog');
   const valuesAt = (run, p, x) => {
@@ -250,7 +253,26 @@ async function start(saved) {
   $('#s-flow').addEventListener('input', (e) => { state.flow = +e.target.value; syncSliders(); rest(); });
   $('#s-int').addEventListener('input', (e) => { state.intake = +e.target.value; syncSliders(); rest(); });
 
-  // ---------- selection ----------
+  // The cut sample is one canvas: it moves between the planter view and the watering view.
+  const tabBtns = {}, views = {}, sheetEl = $('#sheet'), tabsEl = $('.tabs');
+  for (const t of TABS) { tabBtns[t] = $('#t-' + t); views[t] = $('#v-' + t); tabBtns[t].addEventListener('click', () => showTab(t)); }
+  function showTab(t, focus) {
+    if (!TABS.includes(t)) return;
+    state.tab = t;
+    for (const x of TABS) { const on = x === t; tabBtns[x].setAttribute('aria-selected', on ? 'true' : 'false'); tabBtns[x].tabIndex = on ? 0 : -1; views[x].hidden = !on; }
+    if (t !== 'layers') { const stage = $('#stage-' + t); if (cutEl.parentNode !== stage) stage.append(cutEl); cutEl.dataset.mode = t; }
+    if (focus) tabBtns[t].focus({ preventScroll: true });
+    if (sheetEl.scrollTop > tabsEl.offsetTop) sheetEl.scrollTop = tabsEl.offsetTop;
+    try { history.replaceState(null, '', t === 'planter' ? location.pathname + location.search : '#' + t); } catch (e) { /* a sandboxed frame may refuse; the tab still changes */ }
+    dDirty = true; layers.redraw();
+  }
+  new ResizeObserver(() => sheetEl.style.setProperty('--tabs-h', tabsEl.offsetHeight + 'px')).observe(tabsEl);
+  tabsEl.addEventListener('keydown', (e) => {
+    const i = TABS.indexOf(state.tab), j = { ArrowLeft: i + 1, ArrowRight: i + 2, Home: 0, End: 2 }[e.key];
+    if (j === undefined) return;
+    e.preventDefault(); showTab(TABS[j % 3], true);
+  });
+
   function select(id, move) {
     if (!FEATURED.includes(id)) return;
     state.sel = id;
@@ -281,7 +303,6 @@ async function start(saved) {
   gCanvas.addEventListener('pointerup', (e) => { if (!down) return; const m = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t; down = null; if (m < 8 && dt < 700) { const id = hit(e.clientX, e.clientY); if (id) select(id, false); } });
   gCanvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.buttons) return; const now = performance.now(); if (now - lastHover < 60) return; lastHover = now; gCanvas.style.cursor = hit(e.clientX, e.clientY) ? 'pointer' : 'grab'; });
 
-  // ---------- drawing ----------
   const v3 = new THREE.Vector3();
   const place = (node, p, cam, box, show = true) => {
     v3.copy(p).project(cam);
@@ -311,17 +332,18 @@ async function start(saved) {
     gCtl.update(); dCtl.update();
     tick(hook.clock ?? now);
     if (gDirty) { gDirty = false; drawGarden(); }
-    if (dDirty) { dDirty = false; drawDetail(); }
+    if (dDirty && cutEl.clientWidth) { dDirty = false; drawDetail(); }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) gDirty = dDirty = true; });
   for (const c of [gCanvas, dCanvas]) { c.addEventListener('webglcontextlost', (e) => e.preventDefault()); c.addEventListener('webglcontextrestored', () => { gDirty = dDirty = true; garden.lights.sun.shadow.needsUpdate = true; detail.sun.shadow.needsUpdate = true; }); }
 
+  showTab(state.tab);
   resize();
   select(state.sel, false);
   if (gR) { drawGarden(); drawDetail(); loader.hidden = true; }
   requestAnimationFrame(frame);
   // hooks for automated checks
-  Object.assign(hook, { state, sim, select, begin, stopNow, tick, rest, finish, gCam, dCam, gCtl, dCtl, draw: () => { drawGarden(); drawDetail(); }, detail, garden, kits, setDirty: () => { gDirty = dDirty = true; } });
+  Object.assign(hook, { state, sim, select, begin, stopNow, tick, rest, finish, tab: showTab, layers, gCam, dCam, gCtl, dCtl, draw: () => { drawGarden(); drawDetail(); }, detail, garden, kits, setDirty: () => { gDirty = dDirty = true; } });
   window.__app = hook;
 }
 
