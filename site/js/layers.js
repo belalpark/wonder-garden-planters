@@ -100,7 +100,7 @@ export function makeLayers({ figure, img, mask, marks, photo }) {
     marks.append(m); markEls[L.key] = m;
   }
 
-  // The other layers are dimmed with the sheet colour; the chosen one gets a teal outline, the hovered one a dark one.
+  // The other layers are dimmed with the panel colour; the chosen one gets an amber outline, the hovered one a dark one.
   const off = document.createElement('canvas'); off.width = W; off.height = H;
   const octx = off.getContext('2d'), data = octx.createImageData(W, H), d = data.data;
   function paint() {
@@ -108,7 +108,7 @@ export function makeLayers({ figure, img, mask, marks, photo }) {
     for (let p = 0, o = 0; p < W * H; p++, o += 4) {
       const v = idx[p];
       if (v === 0 || v === s) { d[o + 3] = 0; continue; }
-      d[o] = 238; d[o + 1] = 241; d[o + 2] = 239; d[o + 3] = 115;
+      d[o] = 237; d[o + 1] = 243; d[o + 2] = 238; d[o + 3] = 115;
     }
     for (let y = 1; y < H - 1; y++) {
       for (let x = 1, p = y * W + 1; x < W - 1; x++, p++) {
@@ -116,7 +116,7 @@ export function makeLayers({ figure, img, mask, marks, photo }) {
         if ((v !== s && v !== h) || v === 0) continue;
         if (idx[p - 1] === v && idx[p + 1] === v && idx[p - W] === v && idx[p + W] === v) continue;
         const o = p * 4;
-        if (v === s) { d[o] = 11; d[o + 1] = 143; d[o + 2] = 139; d[o + 3] = 255; } else { d[o] = 27; d[o + 1] = 30; d[o + 2] = 31; d[o + 3] = 210; }
+        if (v === s) { d[o] = 217; d[o + 1] = 154; d[o + 2] = 20; d[o + 3] = 255; } else { d[o] = 14; d[o + 1] = 43; d[o + 2] = 36; d[o + 3] = 210; }
       }
     }
     octx.putImageData(data, 0, 0);

@@ -4,7 +4,7 @@
 import { t, getLang, setLang, onLang, apply } from './i18n.js';
 import { makePhoto, makeLayers } from './layers.js';
 import { renderNcr } from './ncr.js';
-import { renderDocs } from './docs.js';
+import { renderDocs, DOCS } from './docs.js';
 import { openPhoto } from './lightbox.js';
 
 const $ = (s) => document.querySelector(s);
@@ -85,6 +85,7 @@ renderNcr(ncrBox); onLang(() => renderNcr(ncrBox));
 // AITCO's figures at the foot of the garden, and the consultant's documents behind them
 const dash = $('#dash'), dashBtn = $('#dash-more'), dashList = $('#dash-list'), garden = $('.garden');
 renderDocs(dashList); onLang(() => renderDocs(dashList));
+$('#doc-count').textContent = `(${DOCS.length})`;
 function openDocs(open) { dashList.hidden = !open; dashBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); dash.classList.toggle('open', open); }
 dashBtn.addEventListener('click', () => openDocs(dashList.hidden));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dashList.hidden) { openDocs(false); dashBtn.focus({ preventScroll: true }); } });
