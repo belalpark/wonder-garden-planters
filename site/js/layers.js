@@ -1,52 +1,43 @@
-// The layers view: a Blender render of one planter wall with each layer cut back (img/layers_*.webp). Which layer
-// the pointer is over comes from an index map of the same picture (data/layers-map.js). The chosen layer stays
-// clear while the others are dimmed, and its photo from the site is shown below the picture.
+// The planter's layers, numbered from the top, with a photo of each from the site. Two parts of the page use
+// them: the 3D cut (numbers placed by main.js) and the layers picture, a Blender render of one planter wall
+// with each layer cut back (img/layers_*.webp). Which layer the pointer is over in that picture comes from an
+// index map of the same picture (data/layers-map.js). Clicking a number or a layer shows its photo beside it.
 import MAP from '../data/layers-map.js';
+import { t, pick, onLang } from './i18n.js';
 
 export const LAYERS = [
   {
-    key: 'soil', short: 'التربة', name: 'تربة زراعية', spec: '40 سم', legend: 'تربة زراعية، 40 سم',
+    key: 'soil', name: { ar: 'تربة زراعية', en: 'Planting soil' }, spec: { ar: '40 سم', en: '40 cm' },
     photo: 'img/photos/soil.webp', w: 500, h: 375,
-    alt: 'تربة زراعية حمراء فوق حصى فاتح داخل حوض أثناء الردم، وعلى الجانب ماسورة رمادية',
-    text: 'التربة الحمراء تُفرد فوق طبقة الحصى أثناء الردم، وفيها تُزرع النباتات.',
-    src: 'صورة من الموقع أثناء التنفيذ. السماكة بإفادة مهندس الموقع.',
+    alt: { ar: 'تربة زراعية حمراء فوق حصى فاتح داخل حوض أثناء الردم، وعلى الجانب ماسورة رمادية', en: 'Red planting soil over light gravel inside a planter during backfilling, with a grey pipe at the side' },
   },
   {
-    key: 'gravel', short: 'الحصى', name: 'حصى', spec: '70 سم', legend: 'حصى، 70 سم',
+    key: 'gravel', name: { ar: 'حصى', en: 'Gravel' }, spec: { ar: '70 سم', en: '70 cm' },
     photo: 'img/photos/gravel.webp', w: 480, h: 360,
-    alt: 'حبيبات حصى فاتحة مع تربة حمراء في حوض أثناء التنفيذ',
-    text: 'حبيبات الحصى الفاتحة تحت التربة، وهي أسمك طبقة في الحوض.',
-    src: 'صورة من الموقع أثناء التنفيذ. السماكة بإفادة مهندس الموقع.',
+    alt: { ar: 'حبيبات حصى فاتحة مع تربة حمراء في حوض أثناء التنفيذ', en: 'Light gravel with red soil in a planter during construction' },
   },
   {
-    key: 'liner', short: 'المشمع', name: 'مشمع بولي إيثيلين', spec: '400 ميكرون', legend: 'مشمع بولي إيثيلين 400 ميكرون حتى أسفل الغطاء',
+    key: 'liner', name: { ar: 'مشمع بولي إيثيلين', en: 'Polyethylene liner' }, spec: { ar: '400 ميكرون، حتى أسفل الغطاء', en: '400 micron, up to under the cap' },
     photo: 'img/photos/liner.webp', w: 960, h: 375,
-    alt: 'حوض مبطّن بالكامل بمشمع أبيض يغطي القاع وجوانب الجدار قبل وضع الحصى والتربة',
-    text: 'المشمع يبطّن قاع الحوض ووجه الجدار الداخلي قبل الردم، وبحسب إفادة الموقع يصعد حتى أسفل الغطاء.',
-    src: 'صورة من الموقع أثناء التنفيذ. نوع المشمع وسماكته بإفادة مهندس الموقع.',
+    alt: { ar: 'حوض مبطّن بالكامل بمشمع أبيض يغطي القاع وجوانب الجدار قبل وضع الحصى والتربة', en: 'A planter fully lined with a white sheet over the base and the wall sides, before the gravel and soil' },
   },
   {
-    key: 'wall', short: 'الجدار', name: 'جدار بلوك وغطاء', spec: '110 سم', legend: 'جدار بلوك من خمسة مداميك وغطاء، ارتفاعه 110 سم وسماكته 38 سم',
+    key: 'wall', name: { ar: 'جدار بلوك وغطاء', en: 'Block wall and cap' }, spec: { ar: 'ارتفاع 110 سم، سماكة 38 سم', en: '110 cm high, 38 cm thick' },
     photo: 'img/photos/wall.webp', w: 640, h: 480,
-    alt: 'جدار حوض منحن من البلوك بغطاء علوي على أرضية أسفلت، والنباتات فوقه',
-    text: 'خمسة مداميك من البلوك يعلوها غطاء، وسماكة الجدار 38 سم.',
-    src: 'صورة من الموقع بعد الإنجاز. الارتفاع بإفادة مهندس الموقع، والسماكة من المخطط التنفيذي.',
+    alt: { ar: 'جدار حوض منحن من البلوك بغطاء علوي على أرضية أسفلت، والنباتات فوقه', en: 'A curved block planter wall with its cap, on asphalt, with plants above' },
   },
   {
-    key: 'pipe', short: 'ماسورة التصريف', name: 'ماسورة تصريف', spec: '6 بوصة', legend: 'ماسورة تصريف 6 بوصة أسفل الحوض تحت المشمع، تخرج من وجه أول مدماك',
+    key: 'pipe', name: { ar: 'ماسورة تصريف تحت المشمع', en: 'Drain pipe under the liner' }, spec: { ar: '6 بوصة', en: '6 inch' },
     photo: 'img/photos/pipe.webp', w: 650, h: 370,
-    alt: 'طرف ماسورة تصريف رمادية يخرج من أسفل جدار البلوك',
-    text: 'تمتد في قاع الحوض تحت المشمع وتخرج من وجه أول مدماك، وفي الصورة مخرجها أسفل الجدار.',
-    src: 'صورة من الموقع أثناء التنفيذ. موضعها بإفادة مهندس الموقع.',
+    alt: { ar: 'طرف ماسورة تصريف رمادية يخرج من أسفل جدار البلوك', en: 'The end of a grey drain pipe coming out at the foot of the block wall' },
   },
   {
-    key: 'asphalt', short: 'القاعدة', name: 'قاعدة أسفلت', spec: '', legend: 'قاعدة أسفلت، ومونة حيث لا أسفلت',
+    key: 'asphalt', name: { ar: 'قاعدة أسفلت', en: 'Asphalt base' }, spec: { ar: 'ومونة حيث لا أسفلت', en: 'mortar where there is none' },
     photo: 'img/photos/asphalt.webp', w: 840, h: 530,
-    alt: 'أول مدماك من البلوك يُبنى مباشرة على أرضية أسفلت ليلاً',
-    text: 'أول مدماك يُبنى مباشرة على الأسفلت، وحيث لا يوجد أسفلت تُفرد مونة بمنسوبه.',
-    src: 'صورة من الموقع أثناء البناء. القاعدة بإفادة مهندس الموقع.',
+    alt: { ar: 'أول مدماك من البلوك يُبنى مباشرة على أرضية أسفلت ليلاً', en: 'The first block course laid directly on the asphalt, at night' },
   },
 ];
+export const layerIndex = (key) => LAYERS.findIndex((L) => L.key === key);
 
 export function decode(rle, n) {
   const out = new Uint8Array(n), re = /([a-g])(\d*)/g;
@@ -62,21 +53,43 @@ export function decode(rle, n) {
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-export function makeLayers({ figure, img, mask, marks, picker, ev, onPick }) {
-  const W = MAP.w, H = MAP.h, idx = decode(MAP.rle, W * H);
-  const indexOf = (key) => LAYERS.findIndex((L) => L.key === key) + 1;
-  let sel = 'liner', hover = null;
+// The photo beside a picture: <figure> with an <img> and a caption of number, name and size.
+export function makePhoto(fig, first) {
+  const img = fig.querySelector('img'), k = fig.querySelector('.k'), nm = fig.querySelector('.nm'), sp = fig.querySelector('.sp');
+  let cur = null;
+  function show(key) {
+    const i = layerIndex(key); if (i < 0) return;
+    const L = LAYERS[i]; cur = key;
+    if (img.getAttribute('src') !== L.photo) { img.width = L.w; img.height = L.h; img.src = L.photo; }
+    img.alt = pick(L.alt); k.textContent = String(i + 1); nm.textContent = pick(L.name); sp.textContent = pick(L.spec);
+    fig.dataset.layer = key;
+  }
+  onLang(() => cur && show(cur));
+  show(first);
+  return { show, get key() { return cur; } };
+}
 
-  const markEls = {}, btns = {};
-  LAYERS.forEach((L, i) => {
-    const m = el('span', 'k num', String(i + 1)), [x, y] = MAP.anchors[L.key];
+// A numbered button for a layer: the number only, its name for screen readers.
+export function layerButton(key, cls) {
+  const i = layerIndex(key), b = el('button', cls, String(i + 1));
+  b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+  const label = () => b.setAttribute('aria-label', t('keyAria', { n: i + 1, name: pick(LAYERS[i].name) }));
+  label(); onLang(label);
+  return b;
+}
+
+export function makeLayers({ figure, img, mask, marks, photo }) {
+  const W = MAP.w, H = MAP.h, idx = decode(MAP.rle, W * H);
+  const indexOf = (key) => layerIndex(key) + 1;
+  let sel = photo.key || 'liner', hover = null;
+
+  const markEls = {};
+  for (const L of LAYERS) {
+    const m = layerButton(L.key, 'k num'), [x, y] = MAP.anchors[L.key];
     m.style.left = (x * 100) + '%'; m.style.top = (y * 100) + '%';
+    m.addEventListener('click', (e) => { e.stopPropagation(); pick(L.key); });
     marks.append(m); markEls[L.key] = m;
-    const b = el('button'); b.type = 'button'; b.setAttribute('aria-pressed', 'false');
-    b.append(el('span', 'k num', String(i + 1)), L.short);
-    b.addEventListener('click', () => pick(L.key));
-    picker.append(b); btns[L.key] = b;
-  });
+  }
 
   // The other layers are dimmed with the sheet colour; the chosen one gets a teal outline, the hovered one a dark one.
   const off = document.createElement('canvas'); off.width = W; off.height = H;
@@ -137,15 +150,12 @@ export function makeLayers({ figure, img, mask, marks, picker, ev, onPick }) {
   new ResizeObserver(draw).observe(figure);
 
   function pick(key) {
-    const L = LAYERS.find((x) => x.key === key); if (!L) return;
+    if (layerIndex(key) < 0) return;
     sel = key;
-    for (const k of Object.keys(btns)) { btns[k].setAttribute('aria-pressed', k === key ? 'true' : 'false'); markEls[k].classList.toggle('on', k === key); }
-    ev.img.width = L.w; ev.img.height = L.h; ev.img.alt = L.alt; ev.img.src = L.photo;
-    ev.title.textContent = L.name;
-    if (L.spec) ev.title.append(el('span', '', L.spec));
-    ev.text.textContent = L.text; ev.src.textContent = L.src;
+    for (const k of Object.keys(markEls)) { const on = k === key; markEls[k].setAttribute('aria-pressed', on ? 'true' : 'false'); markEls[k].classList.toggle('on', on); }
+    photo.show(key);
     paint();
-    if (onPick) onPick(key);
   }
+  pick(sel);
   return { pick, redraw: draw, get selected() { return sel; } };
 }

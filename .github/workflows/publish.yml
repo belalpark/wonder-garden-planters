@@ -19,10 +19,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Tests (water model, layer map)
+      - name: Tests (water model, layer map, both languages and the NCR data)
         run: |
           node test/sim.test.mjs
           node test/layers-map.test.mjs
+          node test/i18n-ncr.test.mjs
 
       - name: Build the published folder
         run: |

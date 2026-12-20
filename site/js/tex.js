@@ -447,7 +447,7 @@ export function softDot() {
 }
 
 // Ground plan drawn as paint on the asphalt: other planters, ride outlines, site lines.
-export function textLabel(text, { px = 64, color = '#ffffff', font = 'Kufam Variable, sans-serif', weight = 600 } = {}) {
+export function textLabel(text, { px = 64, color = '#ffffff', font = "'Times New Roman', Times, serif", weight = 600 } = {}) {
   const m = canvas(8, 8).getContext('2d');
   m.font = `${weight} ${px}px ${font}`;
   const w = Math.ceil(m.measureText(text).width) + px * 0.5, h = Math.ceil(px * 1.5);

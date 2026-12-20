@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { simulate, simulateBound, at, defaultDuration, wetDepthCm } from '../site/js/sim.js';
-const A = 110.6, T = defaultDuration(A), Q = 60, f = 25, d = 3;
-assert.equal(T, 17);
+// P03 with a 17-minute watering (the earlier default), checked by hand below
+const A = 110.6, T = 17, Q = 60, f = 25, d = 3;
 const P = { area: A, minutes: T, flow: Q, intake: f, retention: d };
 const r = simulate(P);
 const applied = Q * T;                                   // 1020 L
@@ -34,5 +34,14 @@ const r3 = simulate({ ...P, stopAt: 5 });
 assert.ok(Math.abs(r3.end.applied - 300) < 1e-6);
 assert.ok(Math.abs(at(r, 'applied', 8.5) - 510) < 0.5);
 console.log('wet depth cm', wetDepthCm(r.end.soaked, A).toFixed(2));
+// the default is now 35 minutes for every planter (AITCO, 20-12-2026); hand calculation for P03:
+assert.equal(defaultDuration(), 35);
+const R35 = simulate({ area: A, minutes: defaultDuration(), flow: Q, intake: f, retention: d });
+const tub35 = (Q - (f / 60) * A) * 35 - d * A;          // 487.1 - 331.8 = 155.3 L
+const rim35 = Q * 35 - (f / 60) * A * 35 / 2 - d * A;   // 2100 - 806.5 - 331.8 = 961.7 L
+assert.equal(R35.end.applied, 2100);
+assert.ok(Math.abs(R35.end.overLow - tub35) < 1.5, 'tub bound at 35 min ' + R35.end.overLow);
+assert.ok(Math.abs(R35.end.overHigh - rim35) < 3, 'rim bound at 35 min ' + R35.end.overHigh);
+console.log('P03, 35 min: over', R35.end.over.toFixed(1), 'range', R35.end.overLow.toFixed(1), '-', R35.end.overHigh.toFixed(1), '| hand', tub35.toFixed(1), '-', rim35.toFixed(1));
 for (const a of [39.4, 48.5, 110.6, 120.5]) { const TT = defaultDuration(a); const q = simulate({ area: a, minutes: TT, flow: Q, intake: f, retention: d }); console.log('A', a, 'T', TT, 'applied', q.end.applied, 'over mean', q.end.over.toFixed(0), 'range', q.end.overLow.toFixed(0), '-', q.end.overHigh.toFixed(0), 'soaked', q.end.soaked.toFixed(0), 'held', q.end.held.toFixed(0)); }
 console.log('sim tests passed');

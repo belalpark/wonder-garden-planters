@@ -18,13 +18,14 @@ export const DEFAULTS = {
   flow: 60,        // hose flow, L/min (assumed)
   intake: 25,      // soil intake rate, mm/h (FAO sandy loam 20-30 mm/h)
   retention: 3,    // water held on the surface before it runs, mm (assumed; freeboard is 0 as built)
-  minPerM2: 0.15,  // default watering time per m2 of soil, minutes (assumed)
+  minutes: 35,     // default watering time of one planter, minutes (set by AITCO, 20-12-2026)
   porosity: 0.25,  // air-filled pore space the water front fills, fraction (assumed, for the wet depth only)
   footprint: 1,    // area the shower head wets at once, m2 (assumed)
 };
 
-export function defaultDuration(area) {
-  return Math.max(3, Math.min(40, Math.round(area * DEFAULTS.minPerM2)));
+// The same watering time for every planter until each is measured on site.
+export function defaultDuration() {
+  return DEFAULTS.minutes;
 }
 
 const N = 600;

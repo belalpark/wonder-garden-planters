@@ -143,9 +143,12 @@ export function makeDetail(kits, T) {
         if (wallR) rect(F.liner, b - LINER, b, pa ? top : 0, COURSE * COURSES, [0, 0, 1, 0, 1, 1, 0, 1], 3);
         if (s.front && !anchors.soil) {
           const m = (a + b) / 2, w = walls.find((q) => Math.abs(q[0] - b) < 0.02) || walls.find((q) => Math.abs(q[1] - a) < 0.02);
-          anchors.soil = Q(m - 0.5, (GRAVEL + SOIL_TOP) / 2); anchors.gravel = Q(m + 0.4, GRAVEL * 0.55);
-          anchors.liner = wallL ? Q(a + LINER / 2, 0.42) : Q(b - LINER / 2, 0.42);
-          anchors.asphalt = Q(Math.max(0.5, a - 1.0), -0.03);
+          // numbers spread along the face so they stay apart when the view turns: the sheet on the left wall's
+          // inner face (or on the floor of the bed when the cut has no left wall), the asphalt under the bed
+          const L = b - a;
+          anchors.soil = Q(a + 0.3 * L, (GRAVEL + SOIL_TOP) / 2); anchors.gravel = Q(a + 0.56 * L, GRAVEL * 0.5);
+          anchors.liner = wallL ? Q(a + LINER / 2, 0.42) : Q(a + 0.42 * L, 0.012);
+          anchors.asphalt = Q(a + (wallL ? 0.15 : 0.12) * L, -0.05);
           anchors.wet = Q(m, SOIL_TOP - 0.01);
           if (w) { anchors.wall = Q((w[0] + w[1]) / 2, 0.6); anchors.cap = Q((w[0] + w[1]) / 2, WALL_H); }
           const dl = wallL ? walls.find((q) => Math.abs(q[1] - a) < 0.02) : null;
@@ -199,9 +202,9 @@ export function makeDetail(kits, T) {
     const head = toW(hp, SOIL_TOP + 0.95);
     const cpx = (hp[0] - fld.x0) * fld.res, cpy = (hp[1] - fld.y0) * fld.res;
     const wetMat = new THREE.MeshStandardMaterial({ color: 0x20140c, roughness: 0.22, metalness: 0, transparent: true, opacity: 0.6, alphaMap: wetC.t, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, clippingPlanes: planes });
-    const filmMat = new THREE.MeshStandardMaterial({ color: 0x6c8896, roughness: 0.04, metalness: 0.45, transparent: true, opacity: 0, alphaMap: wetC.t, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, clippingPlanes: planes, envMapIntensity: 1.6 });
+    const filmMat = new THREE.MeshStandardMaterial({ color: 0x4d86b0, emissive: 0x123a5c, emissiveIntensity: 0.35, roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0, alphaMap: wetC.t, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, clippingPlanes: planes, envMapIntensity: 1.6 });
     const wetBed = new THREE.Mesh(kit.geo.bed, wetMat), film = new THREE.Mesh(kit.geo.bed, filmMat); wetBed.renderOrder = 3; film.renderOrder = 4;
-    const capFilmMat = new THREE.MeshStandardMaterial({ color: 0x4f9fd8, emissive: 0x2a6fa8, emissiveIntensity: 0.4, roughness: 0.04, metalness: 0, transparent: true, opacity: 0, alphaMap: spillC.t, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, clippingPlanes: planes, envMapIntensity: 1.6 });
+    const capFilmMat = new THREE.MeshStandardMaterial({ color: 0x4aa6ee, emissive: 0x2f7fc8, emissiveIntensity: 0.65, roughness: 0.04, metalness: 0, transparent: true, opacity: 0, alphaMap: spillC.t, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, clippingPlanes: planes, envMapIntensity: 1.6 });
     const capFilm = new THREE.Mesh(kit.geo.cap, capFilmMat); capFilm.renderOrder = 4;
     // curtain down the outer face
     const ring = offsetRing(pl.outer, 0.024), rl = polyLengths(ring.concat([ring[0]])), cp = [], cuv = [], cuv1 = [], ci = [];
@@ -212,17 +215,20 @@ export function makeDetail(kits, T) {
     }
     const cgm = new THREE.BufferGeometry();
     cgm.setAttribute('position', new THREE.Float32BufferAttribute(cp, 3)); cgm.setAttribute('uv', new THREE.Float32BufferAttribute(cuv, 2)); cgm.setAttribute('uv1', new THREE.Float32BufferAttribute(cuv1, 2)); cgm.setIndex(ci); cgm.computeVertexNormals();
-    // unlit, so the falling water reads the same on a sunny face and on a shaded one
-    const curtainMat = new THREE.MeshBasicMaterial({ color: 0x74c2f6, map: T.streaks, alphaMap: spillC.t, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: planes });
+    // unlit, so the falling water reads the same on a sunny face and on a shaded one: a translucent sheet of
+    // water down the face, and bright running streaks over it
+    const sheetMat = new THREE.MeshBasicMaterial({ color: 0x3d98e6, alphaMap: spillC.t, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: planes });
+    const curtainMat = new THREE.MeshBasicMaterial({ color: 0xd6f0ff, map: T.streaks, alphaMap: spillC.t, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: planes });
     const stainMat = new THREE.MeshBasicMaterial({ color: 0x1a130c, alphaMap: spillC.t, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, clippingPlanes: planes });
-    const stain = new THREE.Mesh(cgm, stainMat), curtain = new THREE.Mesh(cgm, curtainMat); stain.renderOrder = 4; curtain.renderOrder = 5;
+    const stain = new THREE.Mesh(cgm, stainMat), sheetW = new THREE.Mesh(cgm, sheetMat), curtain = new THREE.Mesh(cgm, curtainMat); stain.renderOrder = 4; sheetW.renderOrder = 5; curtain.renderOrder = 6;
     // puddle on the asphalt
     const pg = new THREE.PlaneGeometry(fld.size[0], fld.size[1]); pg.rotateX(-Math.PI / 2); pg.translate(wx(fld.x0 + fld.size[0] / 2), 0.005, wz(fld.y0 + fld.size[1] / 2));
     pg.setAttribute('uv1', pg.attributes.uv.clone());
     { const u = pg.attributes.uv1; for (let i = 0; i < u.count; i++) { const X = pg.attributes.position.getX(i), Z = pg.attributes.position.getZ(i); u.setXY(i, (X + ORIGIN[0] - fld.x0) / fld.size[0], 1 - ((-Z + ORIGIN[1]) - fld.y0) / fld.size[1]); } }
-    const pudMat = new THREE.MeshStandardMaterial({ color: 0x1c3344, roughness: 0.04, metalness: 0.3, transparent: true, opacity: 0.88, alphaMap: pudC.t, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, clippingPlanes: planes, envMapIntensity: 1.5 });
-    const puddle = new THREE.Mesh(pg, pudMat); puddle.renderOrder = 6; puddle.visible = false;
-    grp.add(wetBed, film, capFilm, stain, curtain, puddle);
+    const pudMat = new THREE.MeshStandardMaterial({ color: 0x2c74b8, emissive: 0x0f3d6b, emissiveIntensity: 0.55, roughness: 0.03, metalness: 0.15, transparent: true, opacity: 0.9, alphaMap: pudC.t, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5, clippingPlanes: planes, envMapIntensity: 1.5 });
+    const puddle = new THREE.Mesh(pg, pudMat); puddle.renderOrder = 7; puddle.visible = false;
+    // everything that is water sits in one group, so a view without water can hide it in one step
+    const wgrp = new THREE.Group(); wgrp.add(wetBed, film, capFilm, stain, sheetW, curtain, puddle); grp.add(wgrp);
     // per-pixel helpers for the puddle
     const dHp = new Float32Array(cw * ch), nz = new Float32Array(cw * ch), noise = makeNoise(77);
     for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) { dHp[j * cw + i] = Math.hypot(i - cpx, j - cpy) / fld.res; nz[j * cw + i] = noise(i * 0.09, j * 0.09) * 0.7 + noise(i * 0.31, j * 0.31) * 0.3; }
@@ -234,11 +240,11 @@ export function makeDetail(kits, T) {
     for (let i = 0; i < NP; i++) { const a = rs() * 6.283, r = Math.sqrt(rs()); seeds.push([Math.cos(a) * r, Math.sin(a) * r, rs()]); const q = i * 4; si.push(q, q + 1, q + 2, q, q + 2, q + 3); }
     const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setIndex(si);
     const drops = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: 0x4f9fd8, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
-    drops.frustumCulled = false; drops.renderOrder = 8;
+    drops.frustumCulled = false; drops.renderOrder = 9;
     const sprayH = head.y - SOIL_TOP - 0.02;
     const veil = new THREE.Mesh(new THREE.CylinderGeometry(0.05, SPRAY_R, sprayH, 28, 1, true), new THREE.MeshBasicMaterial({ color: 0x7fbcea, map: T.streaks, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
-    veil.position.set(head.x, head.y - 0.03 - sprayH / 2, head.z); veil.renderOrder = 7;
-    const spray = new THREE.Group(); spray.add(veil, drops); spray.visible = false; grp.add(spray);
+    veil.position.set(head.x, head.y - 0.03 - sprayH / 2, head.z); veil.renderOrder = 8;
+    const spray = new THREE.Group(); spray.add(veil, drops); spray.visible = false; wgrp.add(spray);
 
     // the worker with hose and shower head: a plain scale figure standing outside the wall
     const fig = new MeshBatch(), grey = new THREE.Color(0xc9ced1), dark = new THREE.Color(0x3d4347), hoseC = new THREE.Color(0x2e7d4f);
@@ -255,10 +261,13 @@ export function makeDetail(kits, T) {
     const wandEnd = head.clone().add(new THREE.Vector3(0, 0.05, 0)).addScaledVector(toHead, -0.06);
     fig.bar(V(0.2, 1.04, 0.03), wandEnd, 0.011, 0.011, new THREE.Color(0x8d9499), 6);
     fig.bar(wandEnd, head, 0.02, 0.06, new THREE.Color(0x8d9499), 10);
-    const figM = new THREE.Mesh(fig.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 })); figM.castShadow = true; figM.receiveShadow = true;
+    const figM = new THREE.Mesh(fig.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, metalness: 0 })); figM.receiveShadow = true;
     const hc = new THREE.CatmullRomCurve3([V(0.2, 1.04, 0.03), V(0.02, 0.7, 0.2), V(-0.2, 0.12, 0.3), V(-0.5, 0.03, 0.25), V(-0.9, 0.03, -0.3), V(-0.6, 0.03, -0.9), fp.clone().addScaledVector(N, -fz + 0.02).add(new THREE.Vector3(0, 0.03, 0)).addScaledVector(D, 0.25 * sideSign)]);
-    const hose = new THREE.Mesh(new THREE.TubeGeometry(hc, 40, 0.016, 6), new THREE.MeshStandardMaterial({ color: hoseC, roughness: 0.6, metalness: 0, clippingPlanes: planes })); hose.castShadow = true;
-    const worker = new THREE.Group(); worker.add(figM, hose); grp.add(worker);
+    const hose = new THREE.Mesh(new THREE.TubeGeometry(hc, 40, 0.016, 6), new THREE.MeshStandardMaterial({ color: hoseC, roughness: 0.6, metalness: 0, clippingPlanes: planes }));
+    // the figure only appears in the watering view, so it keeps out of the shared shadow map and carries its own soft shadow
+    const blob = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: T.dot, color: 0x000000, transparent: true, opacity: 0.38, depthWrite: false }));
+    blob.position.copy(fp).add(new THREE.Vector3(0, 0.006, 0)); blob.renderOrder = 2;
+    const worker = new THREE.Group(); worker.add(figM, hose, blob); grp.add(worker);
 
     // soft shadow under the sample so it sits on the sheet
     { const sh = new THREE.Mesh(new THREE.PlaneGeometry(sm.w + 5, sm.depth + 5).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: T.dot, color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false }));
@@ -266,7 +275,7 @@ export function makeDetail(kits, T) {
     anchors.spill = toW([hp[0] + d[0] * (wallOut !== null ? (wallOut - hx) : 1), hp[1] + d[1] * (wallOut !== null ? (wallOut - hx) : 1)], WALL_H + 0.02);
     anchors.head = head.clone();
     const centre = P(sm.w / 2, sm.depth / 2, 0.55);
-    return { kit, sm, grp, D, N, P, anchors, centre, head, hp, cpx, cpy, wetC, spillC, pudC, pudImg, dHp, nz, wetMat, filmMat, capFilmMat, curtainMat, stainMat, puddle, pudMat, spray, drops, sprayH, sp, seeds, worker, side: sideSign, wetBand: grp.userData.wetBand, far: Math.hypot(sm.w, sm.depth) };
+    return { kit, sm, grp, wgrp, D, N, P, anchors, centre, head, hp, cpx, cpy, wetC, spillC, pudC, pudImg, dHp, nz, wetMat, filmMat, capFilmMat, sheetMat, curtainMat, stainMat, puddle, pudMat, spray, drops, sprayH, sp, seeds, worker, side: sideSign, wetBand: grp.userData.wetBand, wetBandOn: false, far: Math.hypot(sm.w, sm.depth) };
   }
 
   function show(id) {
@@ -298,15 +307,17 @@ export function makeDetail(kits, T) {
     };
     const wetR = Math.sqrt(Math.min(1, v.wetFrac * 2.4)) * R;
     blob(c.wetC, wetR, 0.25);
-    c.filmMat.opacity = 0.42 * v.heldK;
-    const spillR = v.over > 0.5 ? 1.1 + Math.min(1, v.over / 120) * 1.5 : 0;
-    blob(c.spillC, spillR, 0.3);
-    c.capFilmMat.opacity = 0.8 * Math.max(v.spillK, v.over > 0.5 ? 0.3 : 0);
-    c.curtainMat.opacity = v.spillK > 0.01 ? 0.55 + 0.45 * v.spillK : 0;
-    c.stainMat.opacity = v.over > 0.5 ? Math.min(0.34, 0.12 + v.over / 400) : 0;
-    T.streaks.offset.y = (v.time * 0.9) % 1;
+    c.filmMat.opacity = 0.55 * v.heldK;
+    // the stretch of rim the water goes over grows with what has spilled so far
+    const spillR = v.over > 0.5 ? 1.4 + Math.min(1, v.over / 220) * 2.4 : 0;
+    blob(c.spillC, spillR, 0.28);
+    c.capFilmMat.opacity = 0.92 * Math.max(v.spillK, v.over > 0.5 ? 0.35 : 0);
+    c.sheetMat.opacity = v.spillK > 0.01 ? 0.32 + 0.38 * v.spillK : 0;
+    c.curtainMat.opacity = v.spillK > 0.01 ? 0.7 + 0.3 * v.spillK : 0;
+    c.stainMat.opacity = v.over > 0.5 ? Math.min(0.5, 0.18 + v.over / 300) : 0;
+    T.streaks.offset.y = (v.time * 1.6) % 1;
     // puddle
-    const reach = v.over > 0.5 ? Math.min(1.7, 0.25 + 1.3 * Math.sqrt(v.over / 150)) : 0;
+    const reach = v.over > 0.5 ? Math.min(2.6, 0.35 + 1.6 * Math.sqrt(v.over / 220)) : 0;
     c.puddle.visible = reach > 0;
     if (reach > 0) {
       const F = c.kit.field.F, d = c.pudImg.data, n = F.length;
@@ -318,7 +329,7 @@ export function makeDetail(kits, T) {
       c.pudC.g.putImageData(c.pudImg, 0, 0); c.pudC.t.needsUpdate = true;
     }
     // wet front on the cut faces
-    if (c.wetBand) { const dep = Math.max(0, v.wetDepth / 100); c.wetBand.visible = dep > 0.002; c.wetBand.scale.y = Math.max(0.003, dep); c.wetBand.position.y = SOIL_TOP * (1 - c.wetBand.scale.y); }
+    if (c.wetBand) { const dep = Math.max(0, v.wetDepth / 100); c.wetBandOn = dep > 0.002; c.wetBand.visible = c.wetBandOn && c.wgrp.visible; c.wetBand.scale.y = Math.max(0.003, dep); c.wetBand.position.y = SOIL_TOP * (1 - c.wetBand.scale.y); }
     // spray
     c.spray.visible = v.on;
     if (v.on) {
@@ -335,5 +346,12 @@ export function makeDetail(kits, T) {
     }
   }
 
-  return { scene, sun, show, water, get current() { return cur; } };
+  // The same scene is drawn by two views: the cut without water, and the irrigation scene with it.
+  function waterVisible(on) {
+    if (!cur) return;
+    cur.wgrp.visible = on;
+    if (cur.wetBand) cur.wetBand.visible = on && cur.wetBandOn;
+  }
+
+  return { scene, sun, show, water, waterVisible, get current() { return cur; } };
 }

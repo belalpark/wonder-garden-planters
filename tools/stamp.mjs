@@ -13,9 +13,9 @@ if (!dir || !/^[\w.-]+$/.test(version || '') || (flag && flag !== '--csp')) {
 const CDNS = 'https://cdn.jsdelivr.net https://unpkg.com';
 const CSP = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${CDNS}`,   // inline: the CDN probe, the import map and the clock
+  `script-src 'self' 'unsafe-inline' ${CDNS}`,   // inline: the language set-up, the import map and its fallback
   "style-src 'self' 'unsafe-inline'",
-  `font-src ${CDNS}`,
+  "font-src 'self'",                              // no web fonts: the page uses the reader's Times New Roman
   "img-src 'self' data: blob:",
   `connect-src 'self' ${CDNS}`,
   "worker-src 'self' blob:",
