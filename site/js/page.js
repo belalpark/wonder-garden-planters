@@ -1,9 +1,11 @@
 // The parts of the page that need no 3D: language, the clock in the title block, the section links, the layer
-// photos, the layers picture and the NCR table. main.js adds the 3D views on top of this; if the 3D library
-// cannot load, everything here still works.
+// photos, the layers picture, the NCR table and AITCO's figures at the foot of the garden. main.js adds the 3D
+// views on top of this; if the 3D library cannot load, everything here still works.
 import { t, getLang, setLang, onLang, apply } from './i18n.js';
 import { makePhoto, makeLayers } from './layers.js';
 import { renderNcr } from './ncr.js';
+import { renderDocs } from './docs.js';
+import { openPhoto } from './lightbox.js';
 
 const $ = (s) => document.querySelector(s);
 export const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -66,12 +68,24 @@ export const photo1 = makePhoto($('#ph1'), 'wall');
 export const photo2 = makePhoto($('#ph2'), 'liner');
 export const layers2 = makeLayers({ figure: $('#persp'), img: $('#persp-img'), mask: $('#persp-mask'), marks: $('#marks'), photo: photo2 });
 
-// the consultant's reports; open records stay open when the language changes
-const ncrSum = $('#ncr-sum'), ncrBox = $('#ncr');
-function ncr() {
-  const open = new Set([...ncrBox.querySelectorAll('details[open]')].map((d) => d.closest('tr').dataset.no));
-  renderNcr(ncrSum, ncrBox);
-  for (const d of ncrBox.querySelectorAll('details')) if (open.has(d.closest('tr').dataset.no)) d.open = true;
-}
-ncr();
-onLang(ncr);
+// the photo of watering on site, shown large when pressed
+const field = $('#field-open');
+field.addEventListener('click', () => { const im = field.querySelector('img'); openPhoto({ src: im.getAttribute('src'), w: 760, h: 844, alt: t('fieldAlt'), cap: t('fieldCap') }, field); });
+const fieldLabel = () => field.setAttribute('aria-label', t('photoOpen', { name: t('fieldCap') }));
+fieldLabel(); onLang(fieldLabel);
+
+// the planter buttons above the sheet (main.js makes them work once the 3D scene is ready)
+const chipLabels = () => { for (const b of document.querySelectorAll('#chips .chip')) b.setAttribute('aria-label', t('tagAria', { id: b.dataset.id })); };
+chipLabels(); onLang(chipLabels);
+
+// the closed reports
+const ncrBox = $('#ncr');
+renderNcr(ncrBox); onLang(() => renderNcr(ncrBox));
+
+// AITCO's figures at the foot of the garden, and the consultant's documents behind them
+const dash = $('#dash'), dashBtn = $('#dash-more'), dashList = $('#dash-list'), garden = $('.garden');
+renderDocs(dashList); onLang(() => renderDocs(dashList));
+function openDocs(open) { dashList.hidden = !open; dashBtn.setAttribute('aria-expanded', open ? 'true' : 'false'); dash.classList.toggle('open', open); }
+dashBtn.addEventListener('click', () => openDocs(dashList.hidden));
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !dashList.hidden) { openDocs(false); dashBtn.focus({ preventScroll: true }); } });
+new ResizeObserver(() => garden.style.setProperty('--dash-h', dash.offsetHeight + 'px')).observe(dash);

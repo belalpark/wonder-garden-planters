@@ -4,17 +4,20 @@
 // index map of the same picture (data/layers-map.js). Clicking a number or a layer shows its photo beside it.
 import MAP from '../data/layers-map.js';
 import { t, pick, onLang } from './i18n.js';
+import { openPhoto } from './lightbox.js';
 
 export const LAYERS = [
   {
     key: 'soil', name: { ar: 'تربة زراعية', en: 'Planting soil' }, spec: { ar: '40 سم', en: '40 cm' },
-    photo: 'img/photos/soil.webp', w: 500, h: 375,
-    alt: { ar: 'تربة زراعية حمراء فوق حصى فاتح داخل حوض أثناء الردم، وعلى الجانب ماسورة رمادية', en: 'Red planting soil over light gravel inside a planter during backfilling, with a grey pipe at the side' },
+    // chosen by AITCO (20-12-2026, the second photo sent for 1); the top strip of site clutter cropped away
+    photo: 'img/photos/soil.webp', w: 692, h: 439,
+    alt: { ar: 'تربة زراعية حمراء داخل المشمع الأبيض أثناء التنفيذ، والمشمع مثنيّ فوق حافة الجدار', en: 'Red planting soil inside the white liner during construction, with the liner folded over the edge of the wall' },
   },
   {
     key: 'gravel', name: { ar: 'حصى', en: 'Gravel' }, spec: { ar: '70 سم', en: '70 cm' },
-    photo: 'img/photos/gravel.webp', w: 480, h: 360,
-    alt: { ar: 'حبيبات حصى فاتحة مع تربة حمراء في حوض أثناء التنفيذ', en: 'Light gravel with red soil in a planter during construction' },
+    // chosen by AITCO (20-12-2026); cropped beside the photographer's shadow
+    photo: 'img/photos/gravel.webp', w: 641, h: 580,
+    alt: { ar: 'حصى فاتح يملأ الحوض داخل المشمع، والمشمع ممتد فوق حافة الجدار', en: 'Light gravel filling the planter inside the liner, with the liner running over the edge of the wall' },
   },
   {
     key: 'liner', name: { ar: 'مشمع بولي إيثيلين', en: 'Polyethylene liner' }, spec: { ar: '400 ميكرون، حتى أسفل الغطاء', en: '400 micron, up to under the cap' },
@@ -23,13 +26,15 @@ export const LAYERS = [
   },
   {
     key: 'wall', name: { ar: 'جدار بلوك وغطاء', en: 'Block wall and cap' }, spec: { ar: 'ارتفاع 110 سم، سماكة 38 سم', en: '110 cm high, 38 cm thick' },
-    photo: 'img/photos/wall.webp', w: 640, h: 480,
-    alt: { ar: 'جدار حوض منحن من البلوك بغطاء علوي على أرضية أسفلت، والنباتات فوقه', en: 'A curved block planter wall with its cap, on asphalt, with plants above' },
+    // chosen by AITCO (20-12-2026); cropped below the people and signs in the background
+    photo: 'img/photos/wall.webp', w: 709, h: 275,
+    alt: { ar: 'جدار حوض منحنٍ من البلوك بغطائه على أرضية الأسفلت، وفوقه نباتات خضراء مصفرّة وأرجوانية', en: 'A curved block planter wall with its cap on the asphalt, with yellow-green and purple plants above' },
   },
   {
     key: 'pipe', name: { ar: 'ماسورة تصريف تحت المشمع', en: 'Drain pipe under the liner' }, spec: { ar: '6 بوصة', en: '6 inch' },
-    photo: 'img/photos/pipe.webp', w: 650, h: 370,
-    alt: { ar: 'طرف ماسورة تصريف رمادية يخرج من أسفل جدار البلوك', en: 'The end of a grey drain pipe coming out at the foot of the block wall' },
+    // chosen by AITCO (20-12-2026); cropped below the people and signs in the background
+    photo: 'img/photos/pipe.webp', w: 436, h: 279,
+    alt: { ar: 'جدار حوض مكتمل بزهور بيضاء، وفي أسفل البلوك فتحتا مخرج تصريف فوق الأسفلت الملوّن', en: 'A finished planter wall with white flowers, and two drain outlets at the foot of the blocks above the painted asphalt' },
   },
   {
     key: 'asphalt', name: { ar: 'قاعدة أسفلت', en: 'Asphalt base' }, spec: { ar: 'ومونة حيث لا أسفلت', en: 'mortar where there is none' },
@@ -53,17 +58,20 @@ export function decode(rle, n) {
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
 
-// The photo beside a picture: <figure> with an <img> and a caption of number, name and size.
+// The photo beside a picture: <figure> with an <img> and a caption of number, name and size. The frame takes the
+// photo's own proportions, so no part of a chosen photo is cut off; pressing the photo shows it large.
 export function makePhoto(fig, first) {
-  const img = fig.querySelector('img'), k = fig.querySelector('.k'), nm = fig.querySelector('.nm'), sp = fig.querySelector('.sp');
+  const frame = fig.querySelector('.frame'), img = fig.querySelector('img'), k = fig.querySelector('.k'), nm = fig.querySelector('.nm'), sp = fig.querySelector('.sp');
   let cur = null;
   function show(key) {
     const i = layerIndex(key); if (i < 0) return;
     const L = LAYERS[i]; cur = key;
-    if (img.getAttribute('src') !== L.photo) { img.width = L.w; img.height = L.h; img.src = L.photo; }
+    if (img.getAttribute('src') !== L.photo) { img.width = L.w; img.height = L.h; img.src = L.photo; frame.style.aspectRatio = L.w + ' / ' + L.h; }
     img.alt = pick(L.alt); k.textContent = String(i + 1); nm.textContent = pick(L.name); sp.textContent = pick(L.spec);
+    frame.setAttribute('aria-label', t('photoOpen', { name: pick(L.name) }));
     fig.dataset.layer = key;
   }
+  frame.addEventListener('click', () => { const L = LAYERS[layerIndex(cur)]; if (L) openPhoto({ src: L.photo, w: L.w, h: L.h, alt: pick(L.alt), cap: (layerIndex(cur) + 1) + '. ' + pick(L.name) + pick({ ar: '، ', en: ', ' }) + pick(L.spec) }, frame); });
   onLang(() => cur && show(cur));
   show(first);
   return { show, get key() { return cur; } };

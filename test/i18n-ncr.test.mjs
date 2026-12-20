@@ -1,11 +1,15 @@
-// Checks the two languages and the consultant's reports on the page: both languages carry the same keys and the
+// Checks the two languages and the consultant's records on the page: both languages carry the same keys and the
 // same {placeholders}; every key the page uses exists; the Arabic written in index.html (what shows before the
-// scripts run) is the Arabic of the dictionary; and the NCR data is complete and in date order.
+// scripts run) is the Arabic of the dictionary; the NCR table lists only closed reports; and the figures written
+// in index.html (AITCO's figures, the fixed watering values) match the data they come from.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { strings, LANGS } from '../site/js/i18n.js';
 import { NCRS } from '../site/js/ncr.js';
+import { DOCS } from '../site/js/docs.js';
 import { LAYERS } from '../site/js/layers.js';
+import { DEFAULTS } from '../site/js/sim.js';
+import GARDEN from '../site/data/garden.js';
 
 const ar = strings('ar'), en = strings('en');
 assert.deepEqual([...LANGS].sort(), ['ar', 'en']);
@@ -41,23 +45,44 @@ assert.ok(n > 40, `index.html has ${n} translated texts`);
 
 for (const L of LAYERS) for (const f of ['name', 'spec', 'alt']) assert.ok(L[f].ar && L[f].en, `layer ${L.key} has its ${f} in both languages`);
 
-// the reports: complete in both languages, dates real and in order, closures as found in the closure packages
+// the reports: closed ones only, complete in both languages, dates real, closures as found in the closure packages
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const real = (d) => { assert.match(d, ISO); const [y, mo, da] = d.split('-').map(Number), t = new Date(Date.UTC(y, mo - 1, da)); assert.equal(t.getUTCDate(), da, d + ' is a real date'); return d; };
-const both = (v, what) => { assert.ok(v && v.ar && v.en, what + ' in both languages'); if (Array.isArray(v.ar)) assert.equal(v.ar.length, v.en.length, what + ': as many lines in each language'); };
+const both = (v, what) => { assert.ok(v && v.ar && v.en, what + ' in both languages'); };
 assert.equal(new Set(NCRS.map((r) => r.no)).size, NCRS.length, 'each report once');
 for (const r of NCRS) {
-  real(r.issued); both(r.subject, `NCR-${r.no} subject`); both(r.points, `NCR-${r.no} points`);
-  assert.ok(r.by && r.by.name, `NCR-${r.no} names who issued it`); both(r.by.role, `NCR-${r.no} issuer's role`);
-  for (const h of r.history) { assert.ok(real(h.date) >= r.issued, `NCR-${r.no}: a step after the issue date`); both(h.what, `NCR-${r.no} step`); }
-  if (r.close) {
-    assert.ok(real(r.close.date) >= r.issued, `NCR-${r.no} closed after it was issued`);
-    for (const h of r.history) assert.ok(h.date <= r.close.date, `NCR-${r.no}: history before the closure`);
-    assert.ok(r.close.who && r.close.who.name, `NCR-${r.no} names who closed it`);
-    if (r.close.note) both(r.close.note, `NCR-${r.no} closure note`);
-    if (r.close.attach) both(r.close.attach, `NCR-${r.no} attachments`);
-  }
+  both(r.subject, `NCR-${r.no} subject`);
+  assert.ok(r.close, `NCR-${r.no} is listed only because it was closed`);
+  real(r.close.date); assert.ok(r.close.who, `NCR-${r.no} names who closed it`);
+  if (r.close.note) both(r.close.note, `NCR-${r.no} closure note`);
 }
-const closed = Object.fromEntries(NCRS.map((r) => [r.no, r.close && r.close.date]));
-assert.deepEqual(closed, { '092': '2026-12-12', 106: null, 107: '2026-12-12', 108: '2026-12-08', 109: '2026-12-09', 111: null });
-console.log(`language and NCR tests passed: ${Object.keys(ar).length} keys, ${n} texts in index.html, ${NCRS.length} reports`);
+assert.deepEqual(Object.fromEntries(NCRS.map((r) => [r.no, r.close.date])), { '092': '2026-12-12', 107: '2026-12-12', 108: '2026-12-08', 109: '2026-12-09' });
+// reports with no closure document are not on the page at all (AITCO, 20-12-2026)
+const files = ['index.html', ...readdirSync(new URL('../site/js/', import.meta.url)).map((f) => 'js/' + f)];
+for (const f of files) {
+  const text = readFileSync(new URL('../site/' + f, import.meta.url), 'utf8');
+  assert.ok(!/NCR-?(106|111)|'106'|'111'/.test(text), f + ' does not mention NCR-106 or NCR-111');
+}
+
+// every key the scripts ask for exists, and no key is left unused
+const used = new Set();
+for (const f of files.filter((f) => f.endsWith('.js') && f !== 'js/i18n.js')) {
+  const text = readFileSync(new URL('../site/' + f, import.meta.url), 'utf8');
+  for (const m of text.matchAll(/\bt\('(\w+)'/g)) { assert.ok(m[1] in ar, `${f} asks for the key ${m[1]}`); used.add(m[1]); }
+  for (const m of text.matchAll(/'(\w+)'/g)) if (m[1] in ar) used.add(m[1]);   // keys picked from a list or by a condition
+}
+for (const m of html.matchAll(/data-t(?:-aria|-alt)?="(\w+)"/g)) used.add(m[1]);
+const unused = Object.keys(ar).filter((k) => !used.has(k) && !['docTitle', 'docDesc', 'langBtn', 'langAria', 'langOf', 'cdnFail'].includes(k));
+assert.deepEqual(unused, [], 'every key is used somewhere');
+
+// the consultant's documents behind AITCO's figures
+for (const d of DOCS) { real(d.date); both(d.subject, d.code + ' subject'); both(d.decision, d.code + ' decision'); }
+const wirs = DOCS.filter((d) => d.wir).length;
+
+// figures written into index.html
+const kpis = [...html.matchAll(/<li[^>]*><b class="num">([^<]+)<\/b>/g)].map((m) => m[1]);
+const soil = GARDEN.planters.reduce((a, p) => a + p.soilA, 0);
+assert.deepEqual(kpis, [String(GARDEN.planters.length), Math.round(soil).toLocaleString('en-US'), String(GARDEN.trees.length), String(NCRS.length), String(wirs), 'A'], 'AITCO\'s figures match the drawing data and the records');
+const vals = html.slice(html.indexOf('class="vals"'), html.indexOf('</ul>', html.indexOf('class="vals"')));
+assert.deepEqual([...vals.matchAll(/<b class="num">(\d+)<\/b>/g)].map((m) => +m[1]), [DEFAULTS.minutes, DEFAULTS.flow, DEFAULTS.intake], 'the watering values shown are the ones the scene runs');
+console.log(`language and record tests passed: ${Object.keys(ar).length} keys, ${n} texts in index.html, ${NCRS.length} closed reports, ${DOCS.length} documents, figures ${kpis.join(' / ')}`);

@@ -1,5 +1,5 @@
-// Surface water balance for one hand-watering of a planter. A simple bucket model; every input is an
-// assumption shown in the page. Units: litres, minutes, m2, mm (1 mm over 1 m2 = 1 litre).
+// Surface water balance for one hand-watering of a planter. A simple bucket model that drives the irrigation
+// animation (how fast the surface floods and how much runs over the rim). Units: litres, minutes, m2, mm (1 mm over 1 m2 = 1 litre).
 //
 //   applied      = hose flow x time
 //   intake       = soil intake rate x wetted area (never more than the water available)
@@ -12,13 +12,15 @@
 //   'rim' : the hose covers the planter once at an even pace and the surplus of the strip being watered
 //           goes straight over the rim (upper bound on the overflow)
 //   'tub' : the water spreads over the whole surface before any of it spills (lower bound)
-// The page shows the mean of the two and states the range.
+// The animation follows the mean of the two.
 
+// Watering time, hose flow and intake rate are the fixed values AITCO set for the page (20-12-2026, 11:18 pm);
+// the page shows them and nothing else of the calculation.
 export const DEFAULTS = {
-  flow: 60,        // hose flow, L/min (assumed)
-  intake: 25,      // soil intake rate, mm/h (FAO sandy loam 20-30 mm/h)
+  flow: 40,        // hose flow, L/min (AITCO)
+  intake: 25,      // soil intake rate, mm/h (AITCO; within FAO's sandy loam range of 20-30 mm/h)
   retention: 3,    // water held on the surface before it runs, mm (assumed; freeboard is 0 as built)
-  minutes: 35,     // default watering time of one planter, minutes (set by AITCO, 20-12-2026)
+  minutes: 10,     // watering time of one planter, minutes (AITCO)
   porosity: 0.25,  // air-filled pore space the water front fills, fraction (assumed, for the wet depth only)
   footprint: 1,    // area the shower head wets at once, m2 (assumed)
 };

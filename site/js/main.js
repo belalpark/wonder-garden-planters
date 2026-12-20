@@ -1,5 +1,5 @@
-// The 3D parts of the page: the garden plan, the cut through the chosen planter (first section) and the
-// irrigation scene (third section). The two planter views share one WebGL renderer that draws off screen; each
+// The 3D parts of the page: the garden plan with the numbered points on P01, the cut through the chosen planter
+// (first section) and the irrigation scene (third section). The two planter views share one WebGL renderer that draws off screen; each
 // picture is copied to the view's own canvas, so the page keeps two WebGL contexts as before. Both planter views
 // turn only about a vertical axis at a fixed height: a sideways drag turns them, an up or down swipe scrolls.
 import * as THREE from 'three';
@@ -11,7 +11,8 @@ import { simulate, at, wetDepthCm, defaultDuration, DEFAULTS } from './sim.js';
 import { toW, WALL_H } from './const.js';
 import { LAYERS, layerButton } from './layers.js';
 import { t, fmt, onLang } from './i18n.js';
-import { photo1, still } from './page.js';
+import { photo1, still, go as goTo, layers2 } from './page.js';
+import { makeTour, placePoints, TOUR_PLANTER, POINTS } from './tour.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -20,7 +21,8 @@ const TURN_S = 50;             // one full turn of the irrigation scene while it
 const Y = new THREE.Vector3(0, 1, 0);
 const wrap = (a) => a - 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
 
-const state = { sel: 'P03', layer: 'wall', flow: DEFAULTS.flow, intake: DEFAULTS.intake, minutes: {} };
+// P02 opens the page: with the fixed watering values its overflow is clear (AITCO chose it, 20-12-2026)
+const state = { sel: 'P02', layer: 'wall' };
 const hook = { clock: null };   // automated checks set hook.clock to hold the watering run at one moment
 
 function makeRenderer(canvas, alpha) {
@@ -68,13 +70,14 @@ async function start(saved) {
     probe.fov = gCam.fov; probe.aspect = gCam.aspect; probe.near = gCam.near; probe.far = gCam.far; probe.updateProjectionMatrix();
     // a tall pane looks down more steeply; of the views from the entrance side, take the one that fills the pane best
     const elev = THREE.MathUtils.clamp(0.56 - 0.2 * (gCam.aspect - 0.8) / 0.6, 0.36, 0.56), dir = new THREE.Vector3();
+    const dashRow = $('#dash-row'), low = -0.8 + 2 * (dashRow ? dashRow.offsetHeight : 0) / Math.max(1, gardenEl.clientHeight);   // clear of the footer
     let best = Infinity;
     for (let az = -60; az <= 60; az += 10) {
       const a = az * Math.PI / 180; dir.set(Math.sin(a) * Math.cos(elev), Math.sin(elev), Math.cos(a) * Math.cos(elev));
       let lo = 12, hi = 88;
       for (let i = 0; i < 12; i++) {
         const d = (lo + hi) / 2; probe.position.copy(HOME.target).addScaledVector(dir, d); probe.lookAt(HOME.target); probe.updateMatrixWorld();
-        let ok = true; for (const p of fitPts) { fv.copy(p).project(probe); if (Math.abs(fv.x) > 0.95 || fv.y > 0.76 || fv.y < -0.8) { ok = false; break; } }
+        let ok = true; for (const p of fitPts) { fv.copy(p).project(probe); if (Math.abs(fv.x) > 0.95 || fv.y > 0.76 || fv.y < low) { ok = false; break; } }
         if (ok) hi = d; else lo = d;
       }
       if (hi < best - 0.4) { best = hi; HOME.dir.copy(dir); }
@@ -103,6 +106,7 @@ async function start(saved) {
     gDirty = true;
   }
   new ResizeObserver(resizeGarden).observe(gardenEl);
+  new ResizeObserver(resizeGarden).observe($('#dash-row'));
 
   // ---------------- the two planter views ----------------
   const mkView = (box, canvas, el0, water) => ({ box, canvas, ctx: canvas.getContext('2d'), cam: new THREE.PerspectiveCamera(30, 1, 0.2, 500), el0, water, az: 0, azGoal: 0, dist: 12, target: new THREE.Vector3(), user: false, auto: false, dirty: true, shown: true, w: 0, h: 0, pw: 0, ph: 0, sgn: 1 });
@@ -240,99 +244,66 @@ async function start(saved) {
   }
   pickLayer(LAYERS.some((L) => L.key === state.layer) ? state.layer : 'wall');
 
-  // ---------------- planter facts and choice ----------------
-  const sel = $('#sel');
+  // ---------------- planter choice ----------------
+  // the buttons above the sheet and the names over the garden both choose the planter
+  const chips = {}; for (const b of document.querySelectorAll('#chips .chip')) { chips[b.dataset.id] = b; b.addEventListener('click', () => select(b.dataset.id, true)); }
   const tags = {}; const tagBox = $('#tags');
   for (const k of kits) {
-    sel.append(Object.assign(el('option'), { value: k.id }));
     const b = el('button', 'tagbtn', k.id); b.type = 'button'; b.addEventListener('click', () => select(k.id, true)); tagBox.append(b); tags[k.id] = b;
   }
-  sel.addEventListener('change', () => select(sel.value, true));
   const kitOf = (id) => kits.find((k) => k.id === id);
-  const minutesOf = (id) => state.minutes[id] ?? defaultDuration();
-  const params = (id = state.sel) => ({ area: kitOf(id).pl.soilA, minutes: minutesOf(id), flow: state.flow, intake: state.intake, retention: DEFAULTS.retention });
-
+  const params = (id = state.sel) => ({ area: kitOf(id).pl.soilA, minutes: defaultDuration(), flow: DEFAULTS.flow, intake: DEFAULTS.intake, retention: DEFAULTS.retention });
+  const wtag = $('#wtag');
   function fillPlanter() {
-    const k = kitOf(state.sel), pl = k.pl;
-    $('#tag').textContent = k.id; sel.value = k.id;
-    const facts = [[t('fArea'), fmt(pl.soilA, 1) + ' ' + t('uM2')], [t('fPerim'), fmt(pl.perim, 1) + ' ' + t('uM')], [t('fTrees'), fmt(k.trees.length)]];
-    const f = $('#facts'); f.textContent = '';
-    for (const [a, b] of facts) { const d = el('div'); d.append(el('dt', '', a), el('dd', 'num', b)); f.append(d); }
-    for (const id of Object.keys(tags)) tags[id].setAttribute('aria-pressed', id === k.id ? 'true' : 'false');
-    for (const id of Object.keys(garden.items)) garden.items[id].ring.visible = id === k.id;
-    $('#s-min').value = minutesOf(k.id);
-    syncSliders();
+    const id = state.sel;
+    for (const k of Object.keys(chips)) chips[k].setAttribute('aria-pressed', k === id ? 'true' : 'false');
+    for (const k of Object.keys(tags)) tags[k].setAttribute('aria-pressed', k === id ? 'true' : 'false');
+    for (const k of Object.keys(garden.items)) garden.items[k].ring.visible = k === id;
+    wtag.textContent = t('wTag', { id });
   }
-  function labelChoices() {
-    for (const o of sel.options) o.textContent = t('selOpt', { id: o.value });
-    for (const id of Object.keys(tags)) tags[id].setAttribute('aria-label', t('tagAria', { id }));
-  }
-  function syncSliders() {
-    $('#s-flow').value = state.flow; $('#s-int').value = state.intake;
-    $('#o-min').textContent = fmt(minutesOf(state.sel)) + ' ' + t('uMin');
-    $('#o-flow').textContent = fmt(state.flow) + ' ' + t('uFlow');
-    $('#o-int').textContent = fmt(state.intake) + ' ' + t('uInt');
-  }
-
-  // ---------------- where the water goes ----------------
-  const bar = $('#bar'), rows = $('#rows'), total = $('#total');
-  const SERIES = [['over', 'rOver', 'var(--over)'], ['soaked', 'rSoaked', 'var(--soaked)'], ['held', 'rHeld', 'var(--held)']];
-  const segs = {}, cells = {};
-  for (const [key, name, col] of SERIES) {
-    segs[key] = el('span'); segs[key].style.background = col; bar.append(segs[key]);
-    const li = el('li', key === 'over' ? 'over' : ''), sw = el('span', 'sw'), nm = el('div'), lab = el('span', 'lab'), sm = el('small'), amt = el('span', 'amt num'), pct = el('span', 'pct num');
-    sw.style.background = col; nm.append(lab, sm); li.append(sw, nm, amt, pct); rows.append(li); cells[key] = { lab, amt, pct, sm, name };
-  }
-  const linerLab = el('span', 'lab');
-  { const li = el('li', 'liner'), nm = el('div'); nm.append(linerLab); li.append(el('span', 'sw none'), nm, el('span', 'amt num', '0'), el('span', 'pct num', '0%')); rows.append(li); }
-  function labelRows() { for (const [key] of SERIES) cells[key].lab.textContent = t(cells[key].name); linerLab.textContent = t('rLiner'); bar.setAttribute('aria-label', t('barAria')); }
-
-  let lastV = null, lastRun = null;
-  function showNumbers(v, run) {
-    lastV = v; lastRun = run;
-    const tot = Math.max(1e-6, v.applied), L = ' ' + t('litre');
-    for (const [key] of SERIES) {
-      segs[key].style.flexGrow = String(Math.max(0, v[key]) / tot); segs[key].title = fmt(v[key]) + L;
-      cells[key].amt.textContent = fmt(v[key]) + L; cells[key].pct.textContent = fmt(100 * v[key] / tot) + '%';
-    }
-    rows.querySelector('.liner .amt').textContent = '0' + L;
-    cells.over.sm.textContent = v.overHigh < 0.5 ? t('noOver') : t('overRange', { lo: fmt(v.overLow), hi: fmt(v.overHigh) });
-  }
-  function showTotal(run, p) { total.textContent = t('total', { l: fmt(run.end.applied), min: fmt(run.tStop, run.tStop < 10 && run.tStop % 1 ? 1 : 0), flow: fmt(p.flow) }); }
+  function labelChoices() { for (const id of Object.keys(tags)) tags[id].setAttribute('aria-label', t('tagAria', { id })); }
 
   // ---------------- the watering run ----------------
+  // The button runs one watering with the fixed values: the values and the site photo appear on the first press,
+  // the minutes run on a thin bar, and the scene shows the surface flooding and the water going over the rim.
   const sim = { phase: 'idle', t0: 0, run: null, p: null, xStop: 0, x: 0 };
-  const go = $('#go'), clock = $('#clock'), prog = $('#prog');
+  const go = $('#go'), clock = $('#clock'), clockBox = $('#clock-box'), prog = $('#prog'), wres = $('#wres');
   const setGo = (on) => { go.dataset.on = on ? '1' : '0'; go.textContent = t(on ? 'stop' : 'go'); };
   const one = (x, of) => fmt(x, of < 10 ? 1 : 0);
   function clockLine() {
     const p = sim.p; if (!p) return;
-    if (sim.phase === 'idle') clock.textContent = t('clkIdle', { min: fmt(p.minutes) });
+    if (sim.phase === 'idle') clock.textContent = '';
     else if (sim.phase === 'run') clock.textContent = t('clkRun', { x: one(sim.x, p.minutes), min: fmt(p.minutes) });
-    else if (sim.phase === 'after') clock.textContent = t('clkAfter', { x: one(sim.xStop, sim.xStop) });
-    else clock.textContent = t('clkDone', { x: one(sim.run.tStop, sim.run.tStop) });
+    else if (sim.xStop < p.minutes - 1e-6) clock.textContent = t('clkAfter', { x: one(sim.xStop, sim.xStop) });
+    else clock.textContent = t('clkDone');
   }
   const valuesAt = (run, p, x) => {
     const xa = Math.min(x, run.tStop), wetArea = Math.max(DEFAULTS.footprint, at(run, 'wetArea', xa));
     const soaked = at(run, 'soaked', x), held = at(run, 'held', x), over = at(run, 'over', x);
-    return { applied: p.flow * xa, soaked, held, over, overLow: at(run.lo, 'over', x), overHigh: at(run.hi, 'over', x), wetArea, wetDepth: wetDepthCm(soaked, wetArea), overRate: x <= run.tStop ? at(run, 'overRate', x) : 0 };
+    return { applied: p.flow * xa, soaked, held, over, wetArea, wetDepth: wetDepthCm(soaked, wetArea), overRate: x <= run.tStop ? at(run, 'overRate', x) : 0 };
   };
   function drawWater(v, p, on, time) {
     detail.water({ on, eye: VW.cam.position, wetFrac: v.applied > 0 ? v.wetArea / p.area : 0, heldK: Math.min(1, v.held / (DEFAULTS.retention * v.wetArea)), spillK: on ? Math.pow(Math.min(1, v.overRate / (0.3 * p.flow)), 0.6) : 0, over: v.over, wetDepth: v.applied > 0 ? v.wetDepth : 0, time });
     VW.dirty = true;
   }
-  function rest() {     // numbers of the full run, nothing wet in the picture
+  function rest() {     // nothing wet in the picture
     const p = params(), run = simulate(p);
     sim.phase = 'idle'; sim.run = run; sim.p = p;
     setGo(false); prog.style.width = '0'; prog.className = '';
-    clockLine(); showTotal(run, p); showNumbers(valuesAt(run, p, run.tStop), run);
+    clockLine();
     drawWater({ applied: 0, soaked: 0, held: 0, over: 0, wetArea: 1, wetDepth: 0, overRate: 0 }, p, false, 0);
   }
   function begin(now) {
     const p = params(), run = simulate(p);
     Object.assign(sim, { phase: 'run', t0: now, run, p, xStop: p.minutes, x: 0 });
     setGo(true); prog.className = '';
-    showTotal(run, p);
+    wres.hidden = false; clockBox.hidden = false;
+    // on a laptop screen the values may sit just under the fold: bring them up when that hides little of the scene
+    requestAnimationFrame(() => {
+      const sh = $('#sheet'), vals = wres.querySelector('.vals'); if (!sh || !vals) return;
+      const need = vals.getBoundingClientRect().bottom - sh.getBoundingClientRect().bottom + 12;
+      if (need > 0 && need < $('#wview').clientHeight * 0.3) sh.scrollBy({ top: need, behavior: still ? 'auto' : 'smooth' });
+    });
     // turn the scene to face the side the water goes over, unless the viewer has turned it themselves
     if (!VW.user) VW.azGoal = VW.az + wrap(homeAz() - VW.az);
     if (still) finish();
@@ -340,32 +311,29 @@ async function start(saved) {
   function stopNow(now) {      // the hose is shut at the current minute
     const x = sim.x, p = sim.p, run = simulate(Object.assign({}, p, { stopAt: Math.max(0.05, x) }));
     Object.assign(sim, { phase: 'after', t0: now, run, xStop: run.tStop });
-    setGo(false); showTotal(run, p); clockLine();
+    setGo(false); clockLine();
   }
   function finish() {
     const { run, p } = sim; sim.phase = 'done';
     const v = valuesAt(run, p, run.tStop + p.minutes * 0.5);
-    showNumbers(v, run); drawWater(v, p, false, 0);
+    drawWater(v, p, false, 0);
     setGo(false); prog.style.width = '100%'; prog.className = 'after';
     clockLine();
   }
   function tick(now) {
     if (sim.phase === 'run') {
       const u = Math.min(1, (now - sim.t0) / RUN_MS), x = u * sim.p.minutes; sim.x = x;
-      const v = valuesAt(sim.run, sim.p, x); showNumbers(v, sim.run); drawWater(v, sim.p, true, (now - sim.t0) / 1000);
+      drawWater(valuesAt(sim.run, sim.p, x), sim.p, true, (now - sim.t0) / 1000);
       prog.style.width = (u * 100) + '%'; clockLine();
       if (u >= 1) { Object.assign(sim, { phase: 'after', t0: now }); setGo(false); }
     } else if (sim.phase === 'after') {
       const u = Math.min(1, (now - sim.t0) / AFTER_MS), x = sim.xStop + u * sim.p.minutes * 0.5;
-      const v = valuesAt(sim.run, sim.p, x); showNumbers(v, sim.run); drawWater(v, sim.p, false, (now - sim.t0) / 1000);
+      drawWater(valuesAt(sim.run, sim.p, x), sim.p, false, (now - sim.t0) / 1000);
       prog.className = 'after'; clockLine();
       if (u >= 1) finish();
     }
   }
   go.addEventListener('click', () => { const now = performance.now(); if (sim.phase === 'run') stopNow(now); else begin(now); });
-  $('#s-min').addEventListener('input', (e) => { state.minutes[state.sel] = +e.target.value; syncSliders(); rest(); });
-  $('#s-flow').addEventListener('input', (e) => { state.flow = +e.target.value; syncSliders(); rest(); });
-  $('#s-int').addEventListener('input', (e) => { state.intake = +e.target.value; syncSliders(); rest(); });
 
   function select(id, move) {
     if (!FEATURED.includes(id)) return;
@@ -390,6 +358,30 @@ async function start(saved) {
     else fly = { t0: performance.now(), a: gCtl.target.clone(), b: HOME.target.clone(), pa: gCam.position.clone(), pb: HOME.pos.clone() };
   });
 
+  // ---------------- numbered points on P01: a star from afar, five numbers near its front wall ----------------
+  const tourKit = kitOf(TOUR_PLANTER), mobileQ = window.matchMedia('(max-aspect-ratio: 1/1), (max-width: 760px)');
+  const tp = tourKit ? placePoints(tourKit.pl, new THREE.Vector3(23, 0, 32.5)) : null;
+  const nearWall = () => !!tp && gCam.position.distanceTo(tp.mid) < 19;
+  function flyToWall() {
+    if (!tp) return;
+    const tg = tp.mid.clone(); tg.y = 0.7;
+    const pos = tg.clone().addScaledVector(tp.normal, 7.2).addScaledVector(tp.tangent, 1.4); pos.y = 3.2;
+    atHome = false;
+    if (still) { gCtl.target.copy(tg); gCam.position.copy(pos); gCtl.update(); gDirty = true; }
+    else fly = { t0: performance.now(), a: gCtl.target.clone(), b: tg, pa: gCam.position.clone(), pb: pos };
+  }
+  const tour = tp ? makeTour({
+    box: $('#hots'), card: $('#hcard'),
+    onOpen: () => { if (!nearWall()) flyToWall(); gDirty = true; },
+    onAct: (m) => {
+      if (mobileQ.matches) tour.close();
+      if (m.act === 'water') { goTo('s-water', true); begin(performance.now()); }
+      else { layers2.pick(m.layer); goTo('s-layers', true); }
+    },
+  }) : null;
+  if (tour) tour.star.addEventListener('click', flyToWall);
+  const hintEl = $('#hint');
+
   // picking in the garden (left button only: the middle button moves the map)
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const hit = (cx, cy) => { const r = gCanvas.getBoundingClientRect(); ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, gCam); const h = ray.intersectObjects(garden.pick, false); return h.length ? h[0].object.userData.id : null; };
@@ -410,6 +402,12 @@ async function start(saved) {
     if (!gR) return;
     gR.render(garden.scene, gCam);
     for (const k of kits) place(tags[k.id], tagAt[k.id], gCam, gardenEl);
+    if (tour) {
+      const near = nearWall(), front = v3.copy(gCam.position).sub(tp.mid).dot(tp.normal) > 0;
+      place(tour.star, tp.star, gCam, gardenEl, !near);
+      for (const P of POINTS) place(tour.btns[P.key], tp.pos[P.key], gCam, gardenEl, near && (front || P.key === 'top'));
+      hintEl.textContent = t(near ? 'hintNear' : 'hint');
+    }
   }
   // The three heights sit in a column beside the dimension line, on its outer side. The numbers start on
   // their layers and are pushed apart, and clear of the heights, so none covers another; a number that had
@@ -499,20 +497,19 @@ async function start(saved) {
   }
 
   function relabel() {
-    labelChoices(); labelRows(); dimText(); setGo(sim.phase === 'run'); fillPlanter(); clockLine();
-    if (sim.run && sim.p) showTotal(sim.run, sim.p);
-    if (lastV && lastRun) showNumbers(lastV, lastRun);
+    labelChoices(); dimText(); setGo(sim.phase === 'run'); fillPlanter(); clockLine();
     for (const V of VIEWS) V.dirty = true;
+    gDirty = true;
   }
   onLang(relabel);
-  labelChoices(); labelRows();
+  labelChoices();
 
   resizeGarden(); sizeAll();
   select(state.sel, false);
   if (gR) { drawGarden(); for (const V of VIEWS) { if (V.pw) { renderView(V); V.dirty = false; } } placeKeys(); loader.hidden = true; }
   requestAnimationFrame(frame);
   // hooks for automated checks
-  Object.assign(hook, { state, sim, select, begin, stopNow, tick, rest, finish, pickLayer, views: { cut: VC, water: VW }, gCam, gCtl, detail, garden, kits, setDirty: () => { gDirty = true; for (const V of VIEWS) V.dirty = true; }, draw: () => { drawGarden(); for (const V of VIEWS) renderView(V); placeKeys(); } });
+  Object.assign(hook, { state, sim, select, begin, stopNow, tick, rest, finish, pickLayer, tour, tp, flyToWall, views: { cut: VC, water: VW }, gCam, gCtl, detail, garden, kits, setDirty: () => { gDirty = true; for (const V of VIEWS) V.dirty = true; }, draw: () => { drawGarden(); for (const V of VIEWS) renderView(V); placeKeys(); } });
   window.__app = hook;
 }
 
