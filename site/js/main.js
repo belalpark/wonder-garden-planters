@@ -13,6 +13,7 @@ import { LAYERS, layerButton } from './layers.js';
 import { t, fmt, onLang } from './i18n.js';
 import { photo1, still, go as goTo, layers2 } from './page.js';
 import { makeTour, placePoints, TOUR_PLANTER, POINTS } from './tour.js';
+import { readState, saveState } from './store.js';
 
 const $ = (s) => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
@@ -300,7 +301,9 @@ async function start(saved) {
     wres.hidden = false; clockBox.hidden = false;
     // on a laptop screen the values may sit just under the fold: bring them up when that hides little of the scene
     requestAnimationFrame(() => {
-      const sh = $('#sheet'), vals = wres.querySelector('.vals'); if (!sh || !vals) return;
+      // the sheet scrolls on a computer; on a phone the whole page of screens does
+      let sh = $('#sheet'); const vals = wres.querySelector('.vals'); if (!sh || !vals) return;
+      if (getComputedStyle(sh).overflowY === 'visible') sh = sh.closest('.app'); if (!sh) return;
       const need = vals.getBoundingClientRect().bottom - sh.getBoundingClientRect().bottom + 12;
       if (need > 0 && need < $('#wview').clientHeight * 0.3) sh.scrollBy({ top: need, behavior: still ? 'auto' : 'smooth' });
     });
@@ -338,6 +341,7 @@ async function start(saved) {
   function select(id, move) {
     if (!FEATURED.includes(id)) return;
     state.sel = id;
+    saveState({ planter: id });
     detail.show(id);
     if (dR) detail.sun.shadow.needsUpdate = true;
     for (const V of VIEWS) fitView(V);
@@ -359,7 +363,7 @@ async function start(saved) {
   });
 
   // ---------------- numbered points on P01: a star from afar, five numbers near its front wall ----------------
-  const tourKit = kitOf(TOUR_PLANTER), mobileQ = window.matchMedia('(max-aspect-ratio: 1/1), (max-width: 760px)');
+  const tourKit = kitOf(TOUR_PLANTER), mobileQ = window.matchMedia('(max-aspect-ratio: 1/1), (max-width: 760px), (max-height: 520px)');
   const tp = tourKit ? placePoints(tourKit.pl, new THREE.Vector3(23, 0, 32.5)) : null;
   const nearWall = () => !!tp && gCam.position.distanceTo(tp.mid) < 19;
   function flyToWall() {
@@ -391,20 +395,24 @@ async function start(saved) {
   gCanvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.buttons) return; const now = performance.now(); if (now - lastHover < 60) return; lastHover = now; gCanvas.style.cursor = hit(e.clientX, e.clientY) ? 'pointer' : 'grab'; });
 
   const v3 = new THREE.Vector3();
-  const place = (node, p, cam, box, show = true) => {
+  // keepIn: a label (a planter's name, the star) slides along the edge to stay whole inside the picture
+  const place = (node, p, cam, box, show = true, keepIn = false) => {
     v3.copy(p).project(cam);
     const ok = show && v3.z < 1 && v3.z > -1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05;
     node.style.display = ok ? '' : 'none';
-    if (ok) node.style.transform = `translate(${(v3.x * 0.5 + 0.5) * box.clientWidth}px, ${(-v3.y * 0.5 + 0.5) * box.clientHeight}px) translate(-50%, -50%)`;
+    if (!ok) return;
+    let x = (v3.x * 0.5 + 0.5) * box.clientWidth;
+    if (keepIn) { const half = node.offsetWidth / 2 + 8; x = Math.min(Math.max(x, half), box.clientWidth - half); }
+    node.style.transform = `translate(${x}px, ${(-v3.y * 0.5 + 0.5) * box.clientHeight}px) translate(-50%, -50%)`;
   };
   const tagAt = {}; for (const k of kits) tagAt[k.id] = toW(k.pl.rep, WALL_H + 2.6);
   function drawGarden() {
     if (!gR) return;
     gR.render(garden.scene, gCam);
-    for (const k of kits) place(tags[k.id], tagAt[k.id], gCam, gardenEl);
+    for (const k of kits) place(tags[k.id], tagAt[k.id], gCam, gardenEl, true, true);
     if (tour) {
       const near = nearWall(), front = v3.copy(gCam.position).sub(tp.mid).dot(tp.normal) > 0;
-      place(tour.star, tp.star, gCam, gardenEl, !near);
+      place(tour.star, tp.star, gCam, gardenEl, !near, true);
       for (const P of POINTS) place(tour.btns[P.key], tp.pos[P.key], gCam, gardenEl, near && (front || P.key === 'top'));
       hintEl.textContent = t(near ? 'hintNear' : 'hint');
     }
@@ -518,4 +526,5 @@ const boot = (d) => start(d).catch((e) => {
   const l = document.querySelector('#loader'), say = () => { l.textContent = t('sceneFail', { msg: e.message }); };
   l.hidden = false; say(); onLang(say);
 });
-if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+// the planter this reader looked at last opens again (P02 on a first visit)
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(Object.assign({ sel: readState().planter }, window.claude?.hot?.data ?? {}));

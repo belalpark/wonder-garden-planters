@@ -83,6 +83,9 @@ const wirs = DOCS.filter((d) => d.wir).length;
 const kpis = [...html.matchAll(/<li[^>]*><b class="num">([^<]+)<\/b>/g)].map((m) => m[1]);
 const soil = GARDEN.planters.reduce((a, p) => a + p.soilA, 0);
 assert.deepEqual(kpis, [String(GARDEN.planters.length), Math.round(soil).toLocaleString('en-US'), String(GARDEN.trees.length), String(NCRS.length), String(wirs), 'A'], 'AITCO\'s figures match the drawing data and the records');
+// the cover's line on inspections counts what the figures count
+assert.ok(ar.pf2.startsWith(`${wirs} `) && ar.pf2.includes(`و${NCRS.length} `), 'the cover counts the signed WIRs and the closed NCRs as the figures do');
+assert.ok(en.pf2.startsWith(`${wirs} `) && en.pf2.includes(` ${NCRS.length} NCR`), 'and so does the English cover');
 const vals = html.slice(html.indexOf('class="vals"'), html.indexOf('</ul>', html.indexOf('class="vals"')));
 assert.deepEqual([...vals.matchAll(/<b class="num">(\d+)<\/b>/g)].map((m) => +m[1]), [DEFAULTS.minutes, DEFAULTS.flow, DEFAULTS.intake], 'the watering values shown are the ones the scene runs');
 console.log(`language and record tests passed: ${Object.keys(ar).length} keys, ${n} texts in index.html, ${NCRS.length} closed reports, ${DOCS.length} documents, figures ${kpis.join(' / ')}`);

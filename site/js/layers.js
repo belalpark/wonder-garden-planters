@@ -58,6 +58,7 @@ export function decode(rle, n) {
 }
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+const say = (o) => pick(o);   // makeLayers has a pick of its own
 
 // The photo beside a picture: <figure> with an <img> and a caption of number, name and size. The frame takes the
 // photo's own proportions, so no part of a chosen photo is cut off; pressing the photo shows it large.
@@ -67,7 +68,7 @@ export function makePhoto(fig, first) {
   function show(key) {
     const i = layerIndex(key); if (i < 0) return;
     const L = LAYERS[i]; cur = key;
-    if (img.getAttribute('src') !== L.photo) { img.width = L.w; img.height = L.h; img.src = L.photo; frame.style.aspectRatio = L.w + ' / ' + L.h; }
+    if (img.getAttribute('src') !== L.photo) { img.width = L.w; img.height = L.h; img.src = L.photo; frame.style.aspectRatio = L.w + ' / ' + L.h; frame.style.setProperty('--ar', (L.w / L.h).toFixed(4)); }
     img.alt = pick(L.alt); k.textContent = String(i + 1); nm.textContent = pick(L.name); sp.textContent = pick(L.spec);
     frame.setAttribute('aria-label', t('photoOpen', { name: pick(L.name) }));
     fig.dataset.layer = key;
@@ -87,7 +88,7 @@ export function layerButton(key, cls) {
   return b;
 }
 
-export function makeLayers({ figure, img, mask, marks, photo }) {
+export function makeLayers({ figure, img, mask, marks, photo, list }) {
   const W = MAP.w, H = MAP.h, idx = decode(MAP.rle, W * H);
   const indexOf = (key) => layerIndex(key) + 1;
   let sel = photo.key || 'liner', hover = null;
@@ -98,6 +99,19 @@ export function makeLayers({ figure, img, mask, marks, photo }) {
     m.style.left = (x * 100) + '%'; m.style.top = (y * 100) + '%';
     m.addEventListener('click', (e) => { e.stopPropagation(); pick(L.key); });
     marks.append(m); markEls[L.key] = m;
+  }
+  // on a phone, every layer by name under the picture (index.html hides the list elsewhere)
+  const rowEls = {};
+  if (list) {
+    for (const L of LAYERS) {
+      const li = el('li'), b = el('button', 'ly'), nm = el('span', 'nm');
+      b.type = 'button'; b.setAttribute('aria-pressed', 'false');
+      b.append(el('span', 'n num', String(indexOf(L.key))), nm);
+      const name = () => { nm.textContent = say(L.name); };
+      name(); onLang(name);
+      b.addEventListener('click', () => pick(L.key));
+      li.append(b); list.append(li); rowEls[L.key] = b;
+    }
   }
 
   // The other layers are dimmed with the panel colour; the chosen one gets an amber outline, the hovered one a dark one.
@@ -162,6 +176,7 @@ export function makeLayers({ figure, img, mask, marks, photo }) {
     if (layerIndex(key) < 0) return;
     sel = key;
     for (const k of Object.keys(markEls)) { const on = k === key; markEls[k].setAttribute('aria-pressed', on ? 'true' : 'false'); markEls[k].classList.toggle('on', on); }
+    for (const k of Object.keys(rowEls)) rowEls[k].setAttribute('aria-pressed', k === key ? 'true' : 'false');
     photo.show(key);
     paint();
   }

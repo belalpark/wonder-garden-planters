@@ -43,6 +43,19 @@ for (const file of walk(dir)) {
   if (ext === '.js') edit(file, (s) => s.replace(importRe, (m, a, quote, p) => `${a}${quote}${p}${q}${quote}`).replace(assetRe, (m, a, p) => a + p + q));
   else if (ext === '.html' || ext === '.css') edit(file, (s) => s.replace(assetRe, (m, a, p) => a + p + q));
 }
+// The service worker (sw.js) keeps a copy of the page on the phone: give it this version, which names its copy,
+// and the files to copy ahead, addressed exactly as the stamped page asks for them.
+const sw = path.join(dir, 'sw.js');
+if (fs.existsSync(sw)) {
+  const ahead = (rel) => /^(css|js|data)\/[^/]+\.(css|js)$/.test(rel) ||
+    /^img\/(aitco\.png|plan-band(-phone)?\.webp|layers_(960|1600)\.webp|sky(_s)?\.webp|photos\/[\w-]+\.webp)$/.test(rel);
+  const files = walk(dir).map((f) => path.relative(dir, f).split(path.sep).join('/')).filter(ahead).sort();
+  const core = ['./', ...files.map((f) => f + q)];
+  edit(sw, (s) => {
+    if (!s.includes("/*WG_VERSION*/'dev'") || !s.includes('/*WG_CORE*/')) throw new Error('sw.js has lost its version or file-list marker');
+    return s.replace("/*WG_VERSION*/'dev'", JSON.stringify(version)).replace('/*WG_CORE*/', core.map((u) => JSON.stringify(u)).join(', '));
+  });
+}
 if (flag === '--csp') {
   edit(path.join(dir, 'index.html'), (h) => {
     if (h.includes('http-equiv="Content-Security-Policy"')) return h;

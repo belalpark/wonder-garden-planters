@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { WALL_H, SOIL_TOP, ORIGIN } from './const.js';
 import { LAYERS } from './layers.js';
 import { t, pick, getLang, onLang } from './i18n.js';
+import { opened, closed } from './back.js';
 
 export const TOUR_PLANTER = 'P01';
 
@@ -202,7 +203,7 @@ export function makeTour({ box, card, onAct, onOpen }) {
   nav.append(prev, more, next);
   card.append(x, head, sec, legend, fig, nav);
   card.setAttribute('aria-labelledby', 'hc-title');
-  let cur = null, curPhoto = null;
+  let cur = null, curPhoto = null, entry = 0;
 
   function labels() {
     starLabel.textContent = t('star');
@@ -239,10 +240,16 @@ export function makeTour({ box, card, onAct, onOpen }) {
     for (const k of Object.keys(btns)) btns[k].classList.toggle('on', k === key);
     const fresh = card.hidden;
     card.hidden = false; if (fresh) card.scrollTop = 0;
+    // the phone's back button closes the card
+    if (fresh) entry = opened(() => close(true));
     if (onOpen) onOpen(P);
   }
-  function close() { card.hidden = true; cur = null; curPhoto = null; for (const k of Object.keys(btns)) btns[k].classList.remove('on'); }
-  x.addEventListener('click', close);
+  function close(fromBack) {
+    if (!card.hidden && fromBack !== true && entry) closed(entry);
+    if (!card.hidden) entry = 0;
+    card.hidden = true; cur = null; curPhoto = null; for (const k of Object.keys(btns)) btns[k].classList.remove('on');
+  }
+  x.addEventListener('click', () => close());
   prev.addEventListener('click', () => { const i = POINTS.indexOf(cur); if (i > 0) { curPhoto = null; open(POINTS[i - 1].key); } });
   next.addEventListener('click', () => { const i = POINTS.indexOf(cur); if (i < POINTS.length - 1) { curPhoto = null; open(POINTS[i + 1].key); } });
   more.addEventListener('click', () => { if (cur && cur.more && onAct) onAct(cur.more); });

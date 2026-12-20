@@ -1,6 +1,8 @@
 // Arabic and English text of the page. Static text in index.html carries data-t="key" (its text), data-t-aria
 // (aria-label), data-t-alt (alt) or data-t-label (the label of a control); text written by scripts asks t(key).
 // The language comes from ?lang=en|ar, then from the last choice on this device, else Arabic.
+import { readState, saveState } from './store.js';
+
 const STR = {
   ar: {
     docTitle: 'ملخص تشطيب الأحواض، وندر قاردن 2026',
@@ -53,6 +55,12 @@ const STR = {
     fieldT: 'صورة من الموقع',
     fieldCap: 'الري في الموقع، 20 ديسمبر 2026',
     wNote: 'ملاحظات وجود مياه خارج الأحواض سببها الري اليدوي، خاصة عند الانتقال من حوض إلى آخر، ولا يوجد أي تسريب من داخل الأحواض.',
+    coverAria: 'ملخص التقرير',
+    pf1T: 'عمل بجودة', pf1: 'طبقات الحوض كما نُفذت، مع صور من الموقع',
+    pf2T: 'مفحوص', pf2: '7 طلبات فحص وقّعها الاستشاري، و4 تقارير NCR مُقفلة، واعتماد As-Built في 3 ديسمبر 2026',
+    pf3T: 'لا تسريب من الداخل', pf3: 'المياه خارج الأحواض من الري اليدوي، خاصة عند الانتقال من حوض إلى آخر',
+    pagerAria: 'التنقل بين الشاشات', pgPrev: 'الشاشة السابقة', pgNext: 'الشاشة التالية', pgCover: 'الملخص',
+    tszAria: 'حجم الخط', tzDn: 'أ−', tzDnAria: 'تصغير الخط', tzUp: 'أ+', tzUpAria: 'تكبير الخط',
     ncrH: 'تقارير NCR المُقفلة',
     thNo: 'التقرير', thClose: 'الإقفال', thNote: 'ملاحظة الاستشاري',
     closed: 'تم الإقفال', noNote: 'بلا ملاحظة',
@@ -126,6 +134,12 @@ const STR = {
     fieldT: 'Photo from the site',
     fieldCap: 'Watering on site, 20 Dec 2026',
     wNote: 'The water observed outside the planters comes from manual irrigation, especially when moving from one planter to the next. There is no leakage from inside the planters.',
+    coverAria: 'Report summary',
+    pf1T: 'Quality work', pf1: 'The planter layers as built, with photos from the site',
+    pf2T: 'Inspected', pf2: '7 WIRs signed by the consultant, 4 NCR reports closed, and As-Built approved on 3 Dec 2026',
+    pf3T: 'No leakage from inside', pf3: 'Water outside the planters comes from manual irrigation, especially when moving from one planter to the next',
+    pagerAria: 'Move between screens', pgPrev: 'Previous screen', pgNext: 'Next screen', pgCover: 'Summary',
+    tszAria: 'Text size', tzDn: 'A−', tzDnAria: 'Smaller text', tzUp: 'A+', tzUpAria: 'Larger text',
     ncrH: 'Closed NCR reports',
     thNo: 'Report', thClose: 'Closure', thNote: 'Consultant\'s note',
     closed: 'Closed', noNote: 'No note',
@@ -150,13 +164,14 @@ const STR = {
   },
 };
 
-const KEY = 'wg-lang';
+const OLD_KEY = 'wg-lang';   // where the language was kept before store.js
 const subs = new Set();
 let lang = (() => {
   let q = null;
   try { q = new URLSearchParams(location.search).get('lang'); } catch (e) { /* no search params */ }
   if (q === 'en' || q === 'ar') return q;
-  try { const s = localStorage.getItem(KEY); if (s === 'en' || s === 'ar') return s; } catch (e) { /* storage may be off */ }
+  const s = readState().lang; if (s) return s;
+  try { const o = localStorage.getItem(OLD_KEY); if (o === 'en' || o === 'ar') return o; } catch (e) { /* storage may be off */ }
   return 'ar';
 })();
 
@@ -203,7 +218,8 @@ export function apply(root = document) {
 export function setLang(l) {
   if (!STR[l] || l === lang) return;
   lang = l;
-  try { localStorage.setItem(KEY, l); } catch (e) { /* storage may be off */ }
+  saveState({ lang: l }, true);
+  try { localStorage.removeItem(OLD_KEY); } catch (e) { /* storage may be off */ }
   try {
     const u = new URL(location.href);
     if (l === 'ar') u.searchParams.delete('lang'); else u.searchParams.set('lang', l);

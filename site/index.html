@@ -5,7 +5,7 @@
 <title>ملخص تشطيب الأحواض، وندر قاردن 2026</title>
 <meta name="description" content="صفحة تفاعلية ثلاثية الأبعاد لأحواض مدخل وندر قاردن 2026 في بوليفارد سيتي بالرياض: طبقات الحوض كما نُفذت مع صور من الموقع، ومشهد الري اليدوي، وتقارير عدم المطابقة المُقفلة، وإنجاز AITCO.">
 <meta name="claude:search" content="صفحة تفاعلية بالعربية والإنجليزية لأربعة أحواض عند مدخل وندر قاردن 2026 في بوليفارد سيتي بالرياض، من AITCO: ملخص تشطيب الأعمال في الأحواض. العميل صلة، والاستشاري المشرف دار الرياض، وأمر الشراء PO-38748. مقطع ثلاثي الأبعاد للحوض بطبقاته مرقمة (تربة 40 سم، حصى 70 سم، مشمع بولي إيثيلين 400 ميكرون، جدار بلوك 110 سم، ماسورة تصريف تحت المشمع، قاعدة أسفلت)، وكل رقم يفتح صورة الطبقة من الموقع. مشهد الري اليدوي يدور 360 درجة بقيم ثابتة: 10 دقائق، وخرطوم 40 لتراً في الدقيقة، وتشرّب التربة 25 ملم في الساعة. جدول تقارير NCR المُقفلة (092 و107 و108 و109) بتاريخ الإقفال واسم المهندس وملاحظة الاستشاري، ولوحة إنجاز AITCO: 42 حوضاً و2,424 م² تربة زراعية و121 شجرة وطلبات الفحص الموقعة واعتماد As-Built.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#0e2b24">
@@ -24,14 +24,19 @@
 <link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png">
 <link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png">
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="وندر قاردن">
 <link rel="stylesheet" href="css/app.css">
 <script>
-// English when asked for (?lang=en) or chosen before on this device: set before the first paint, and keep the
+// English when asked for (?lang=en) or chosen before on this device (js/store.js): set before the first paint, and keep the
 // page hidden until its text is in English (js/page.js shows it; the timer is a safety net).
 (function () {
   var l = null;
   try { l = new URLSearchParams(location.search).get('lang'); } catch (e) {}
-  if (l !== 'en' && l !== 'ar') { try { l = localStorage.getItem('wg-lang'); } catch (e) {} }
+  if (l !== 'en' && l !== 'ar') { try { var s = JSON.parse(localStorage.getItem('wg-state') || 'null'); l = s && s.v === 1 && s.lang ? s.lang : localStorage.getItem('wg-lang'); } catch (e) {} }
   if (l === 'en') {
     var h = document.documentElement; h.lang = 'en'; h.dir = 'ltr'; h.setAttribute('data-pending', '');
     setTimeout(function () { h.removeAttribute('data-pending'); }, 2500);
@@ -89,12 +94,32 @@
   <div class="hc when">
     <p class="time"><time id="time"></time></p>
     <p class="dates"><span id="date"></span><span class="hijri" id="hijri"></span></p>
+    <div class="tsz" role="group" data-t-aria="tszAria" aria-label="حجم الخط">
+      <button type="button" id="tz-dn" data-t-aria="tzDnAria" aria-label="تصغير الخط"><span data-t="tzDn">أ−</span></button>
+      <button type="button" id="tz-up" data-t-aria="tzUpAria" aria-label="تكبير الخط"><span data-t="tzUp">أ+</span></button>
+    </div>
     <button class="lang" id="lang" type="button" lang="en" aria-label="Switch the page to English">English</button>
   </div>
 </header>
 <noscript><p class="noscript">تحتاج هذه الصفحة إلى تشغيل JavaScript. <span lang="en" dir="ltr">This page needs JavaScript.</span></p></noscript>
 <main class="app">
-  <section class="garden" data-t-aria="gardenAria" aria-label="مخطط الحديقة ثلاثي الأبعاد">
+  <section class="cover" id="s-cover" data-t-aria="coverAria" aria-label="ملخص التقرير">
+    <h2 class="cv-h" data-t="sumH">ملخص تشطيب الأعمال في الأحواض</h2>
+    <ul class="cv-pf">
+      <li><a href="#s-layers"><span class="ic i1" aria-hidden="true"></span><span class="tx"><b data-t="pf1T">عمل بجودة</b><span data-t="pf1">طبقات الحوض كما نُفذت، مع صور من الموقع</span></span></a></li>
+      <li><a href="#s-ncr"><span class="ic i2" aria-hidden="true"></span><span class="tx"><b data-t="pf2T">مفحوص</b><span data-t="pf2">7 طلبات فحص وقّعها الاستشاري، و4 تقارير NCR مُقفلة، واعتماد As-Built في 3 ديسمبر 2026</span></span></a></li>
+      <li><a href="#s-water"><span class="ic i3" aria-hidden="true"></span><span class="tx"><b data-t="pf3T">لا تسريب من الداخل</b><span data-t="pf3">المياه خارج الأحواض من الري اليدوي، خاصة عند الانتقال من حوض إلى آخر</span></span></a></li>
+    </ul>
+    <dl class="cv-info">
+      <div><dt data-t="iClient">العميل</dt><dd data-t="iClientV">صلة</dd></div>
+      <div><dt data-t="iCons">الاستشاري المشرف</dt><dd data-t="iConsV">دار الرياض</dd></div>
+      <div><dt data-t="iContr">المقاول</dt><dd data-t="iContrV">AITCO</dd></div>
+      <div><dt data-t="iScope">نطاق العمل</dt><dd data-t="iScopeV">أعمال الزراعة</dd></div>
+      <div><dt data-t="iPo">أمر الشراء</dt><dd class="num">PO-38748</dd></div>
+      <div><dt data-t="iLoc">الموقع</dt><dd data-t="iLocV">بوليفارد سيتي، الرياض</dd></div>
+    </dl>
+  </section>
+  <section class="garden" id="s-map" data-t-aria="gardenAria" aria-label="مخطط الحديقة ثلاثي الأبعاد">
     <canvas id="g" tabindex="0" data-t-aria="gCanvasAria" aria-label="مشهد ثلاثي الأبعاد لأحواض المدخل. اسحب للدوران وقرّب للتكبير، أو اختر الحوض من الأزرار فوق لوحة التفاصيل."></canvas>
     <div class="tags" id="tags"></div>
     <div class="tags hots" id="hots"></div>
@@ -166,6 +191,7 @@
           <figcaption><span class="k num"></span><span class="nm"></span><span class="sp"></span></figcaption>
         </figure>
       </div>
+      <ol class="lylist" id="lylist" data-t-aria="keysAria" aria-label="طبقات الحوض"></ol>
     </section>
 
     <section class="part" id="s-water" aria-labelledby="h-water">
@@ -205,6 +231,13 @@
     </footer>
   </section>
 </main>
+<nav class="pager" data-t-aria="pagerAria" aria-label="التنقل بين الشاشات">
+  <div class="pg-b">
+    <button type="button" class="pg pg-up" id="pg-up" data-t-aria="pgPrev" aria-label="الشاشة السابقة"></button>
+    <button type="button" class="pg pg-dn" id="pg-dn" data-t-aria="pgNext" aria-label="الشاشة التالية"></button>
+  </div>
+  <p class="pg-n" aria-hidden="true"><span class="pg-c num"><b id="pg-i">1</b>/6</span><span class="pg-t" id="pg-t">الملخص</span></p>
+</nav>
 <script type="module" src="js/page.js"></script>
 <script type="module" src="js/main.js" onerror="wgNo3d()"></script>
 </body>
