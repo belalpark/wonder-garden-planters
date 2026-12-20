@@ -168,6 +168,12 @@ export function placePoints(pl, facing) {
 
 // ---------- the card ----------
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+// document codes such as WIR-AR-006 stay on one line and keep their own direction inside Arabic text
+const CODE = /([A-Z]{2,}(?:-[A-Z0-9]+)+)/;
+function withCodes(box, s) {
+  box.textContent = '';
+  for (const part of s.split(CODE)) { if (!part) continue; box.append(CODE.test(part) ? el('bdi', 'code', part) : part); }
+}
 const NAMES = {
   soil: { ar: 'التربة', en: 'soil' }, gravel: { ar: 'الحصى', en: 'gravel' }, wall: { ar: 'البلوك', en: 'blocks' }, cap: { ar: 'الغطاء', en: 'cap' },
   liner: { ar: 'المشمع', en: 'liner' }, pipe: { ar: 'التصريف', en: 'drain' }, asphalt: { ar: 'الأسفلت', en: 'asphalt' }, water: { ar: 'الماء الزائد', en: 'surplus water' },
@@ -227,7 +233,7 @@ export function makeTour({ box, card, onAct, onOpen }) {
     }
     thumbs.hidden = P.photos.length < 2;
     showPhoto(curPhoto && P.photos.includes(curPhoto) ? curPhoto : P.photos[0]);
-    text.textContent = pick(P.text); src.textContent = pick(P.src);
+    withCodes(text, pick(P.text)); withCodes(src, pick(P.src));
     more.hidden = !P.more; if (P.more) more.textContent = pick(P.more.label);
     const i = POINTS.indexOf(P); prev.disabled = i === 0; next.disabled = i === POINTS.length - 1;
     for (const k of Object.keys(btns)) btns[k].classList.toggle('on', k === key);

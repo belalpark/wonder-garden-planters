@@ -308,16 +308,17 @@ export function makeDetail(kits, T) {
     const wetR = Math.sqrt(Math.min(1, v.wetFrac * 2.4)) * R;
     blob(c.wetC, wetR, 0.25);
     c.filmMat.opacity = 0.55 * v.heldK;
-    // the stretch of rim the water goes over grows with what has spilled so far
-    const spillR = v.over > 0.5 ? 1.4 + Math.min(1, v.over / 220) * 2.4 : 0;
+    // the stretch of rim the water goes over grows with what has spilled so far, but stays short: AITCO asked
+    // (20-12-2026) for the water to come over the edge a little, not as a waterfall along the whole side
+    const spillR = v.over > 0.5 ? 1.45 + Math.min(1, v.over / 220) * 0.6 : 0;
     blob(c.spillC, spillR, 0.28);
-    c.capFilmMat.opacity = 0.92 * Math.max(v.spillK, v.over > 0.5 ? 0.35 : 0);
-    c.sheetMat.opacity = v.spillK > 0.01 ? 0.32 + 0.38 * v.spillK : 0;
-    c.curtainMat.opacity = v.spillK > 0.01 ? 0.7 + 0.3 * v.spillK : 0;
-    c.stainMat.opacity = v.over > 0.5 ? Math.min(0.5, 0.18 + v.over / 300) : 0;
+    c.capFilmMat.opacity = 0.85 * Math.max(v.spillK, v.over > 0.5 ? 0.3 : 0);
+    c.sheetMat.opacity = v.spillK > 0.01 ? 0.16 + 0.24 * v.spillK : 0;
+    c.curtainMat.opacity = v.spillK > 0.01 ? 0.45 + 0.3 * v.spillK : 0;
+    c.stainMat.opacity = v.over > 0.5 ? Math.min(0.34, 0.12 + v.over / 500) : 0;
     T.streaks.offset.y = (v.time * 1.6) % 1;
     // puddle
-    const reach = v.over > 0.5 ? Math.min(2.6, 0.35 + 1.6 * Math.sqrt(v.over / 220)) : 0;
+    const reach = v.over > 0.5 ? Math.min(1.1, 0.25 + 0.75 * Math.sqrt(v.over / 220)) : 0;
     c.puddle.visible = reach > 0;
     if (reach > 0) {
       const F = c.kit.field.F, d = c.pudImg.data, n = F.length;
