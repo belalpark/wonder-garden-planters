@@ -38,8 +38,9 @@ export const LAYERS = [
   },
   {
     key: 'asphalt', name: { ar: 'قاعدة أسفلت', en: 'Asphalt base' }, spec: { ar: 'ومونة حيث لا أسفلت', en: 'mortar where there is none' },
-    photo: 'img/photos/asphalt.webp', w: 840, h: 530,
-    alt: { ar: 'أول مدماك من البلوك يُبنى مباشرة على أرضية أسفلت ليلاً', en: 'The first block course laid directly on the asphalt, at night' },
+    // chosen by AITCO (20-12-2026); the whole photo
+    photo: 'img/photos/asphalt.webp', w: 643, h: 648,
+    alt: { ar: 'أول مدماك من البلوك عند زاوية الحوض، موضوع مباشرة على أرضية الأسفلت', en: 'The first block course at a corner of the planter, laid directly on the asphalt' },
   },
 ];
 export const layerIndex = (key) => LAYERS.findIndex((L) => L.key === key);

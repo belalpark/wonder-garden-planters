@@ -1,6 +1,6 @@
 # Crops of the site photos used on the page, one per layer plus the watering photo.
 # Each crop keeps the layer in view and leaves out faces, people, sponsor boards and number plates.
-# Soil, gravel, wall and pipe are the photos AITCO picked for those layer numbers on 20-12-2026.
+# Soil, gravel, wall, pipe and asphalt are the photos AITCO picked for those layer numbers on 20-12-2026.
 # usage: python crop_photos.py <folder with the uploaded site photos> <out folder> [name ...]
 #        (file names as uploaded; with names, only those crops are made)
 import os, sys
@@ -12,7 +12,7 @@ CROPS = {
     'liner':   ('981d6ce3-502f-4a99-95f6-ee50fd5112dd', (140, 345, 1100, 720)),
     'wall':    ('03eac24d-d75f-4a0a-ae32-b80df9817e98', (0, 276, 709, 551)),     # below the people and signs behind
     'pipe':    ('4ce5e349-5de1-48b6-954e-12640cd96536', (0, 146, 436, 425)),     # below the people and signs behind
-    'asphalt': ('845b4cac-f998-42b0-be6e-c6e5dc9e05b7', (430, 330, 1270, 860)),
+    'asphalt': ('efbfc08d-ffaa-44f8-80ed-5b54f4f33aa3', (0, 0, 643, 648)),       # whole photo
     'water':   ('8a9cfd9b-2376-441f-933b-f28127e9e9c9', (300, 600, 1200, 1600)),
 }
 for name, (src, box) in CROPS.items():
