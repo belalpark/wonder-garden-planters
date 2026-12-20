@@ -1,0 +1,275 @@
+// The garden view: the four planters in full, everything else from the drawing as flat line work.
+import * as THREE from 'three';
+import G from '../data/garden.js';
+import { SOIL_TOP, ORIGIN, WALL_H, SUN, wx, wz, offsetRing, lin } from './const.js';
+import { planterField, makeNoise, bbox, pointInPoly } from './geo.js';
+import { MeshBatch, QuadBatch } from './batch.js';
+import { buildPlanterGeometry, planterMeshes, maskTexture, hullGeom } from './planter.js';
+import { makeDesign, plantPlanter } from './flora.js';
+import { addTree } from './tree.js';
+import { addSupport, bigBasket, addBench, addPole } from './props.js';
+
+export const DATA = G;
+export const FEATURED = G.featured;
+// The big basket stands where the drawing tags art installation FG-AI02, at the south end of P03.
+// Its form follows the site photos; the tag does not say what the installation is.
+export const BASKET = { planter: 'P03', p: [-102.05, -82.55], r: 1.25 };
+
+const near = (a, b, d) => Math.hypot(a[0] - b[0], a[1] - b[1]) < d;
+
+// Per-planter data and geometry shared by both views.
+export function makeKit(id) {
+  const idx = G.planters.findIndex((p) => p.id === id), pl = G.planters[idx];
+  const field = planterField(pl.outer, pl.inners, 3, 16);
+  // the drawing has two tree symbols on the same spot in P01 (Ficus M and Cassia): one tree is shown
+  const trees = [], notes = [];
+  for (const ti of pl.trees) {
+    const t = G.trees[ti], dup = trees.findIndex((o) => near(G.trees[o].p, t.p, 0.4));
+    if (dup >= 0) { if (t.cr > G.trees[trees[dup]].cr) trees[dup] = ti; notes.push('رمزا شجرتين متطابقان في المخطط، رُسمت شجرة واحدة'); } else trees.push(ti);
+  }
+  const supports = G.supports.map((s, i) => ({ s, i })).filter((o) => o.s.pl === idx);
+  const poles = G.poles.filter((p) => pointInPoly(p.p[0], p.p[1], pl.outer));
+  const keepOut = trees.map((ti) => ({ p: G.trees[ti].p, r: 0.3 })).concat(supports.map((o) => ({ p: o.s.p, r: 0.15 })), poles.map((p) => ({ p: p.p, r: 0.15 })));
+  if (BASKET.planter === id) keepOut.push({ p: BASKET.p, r: BASKET.r });
+  const design = makeDesign(pl, field, trees.map((ti) => G.trees[ti]), keepOut);
+  const geo = buildPlanterGeometry(pl, field);
+  const mulchMask = maskTexture(field, (x, y) => 1 - design.lawnK(x, y));
+  const q = new QuadBatch(), mb = new MeshBatch();
+  plantPlanter(pl, design, q, mb, null);
+  return { id, idx, pl, field, design, geo, mulchMask, flora: q.build(), solids: mb.empty() ? null : mb.build(), trees, supports, poles, notes };
+}
+
+export function buildTrees(indices) {
+  const B = { wood: new MeshBatch(), birch: new MeshBatch(), leaves: new QuadBatch() }, info = [];
+  for (const ti of indices) info.push(Object.assign({ idx: ti }, addTree(G.trees[ti], ti, B)));
+  return { wood: B.wood.empty() ? null : B.wood.build(), birch: B.birch.empty() ? null : B.birch.build(), leaves: B.leaves.empty() ? null : B.leaves.build(), info };
+}
+
+export function buildSupports(list, poles = []) {
+  const B = { metal: new MeshBatch(), clay: new MeshBatch(), leaves: new QuadBatch() };
+  for (const o of list) addSupport(o.s, o.i, B);
+  for (const p of poles) addPole(p, B.metal);
+  return { metal: B.metal.empty() ? null : B.metal.build(), clay: B.clay.empty() ? null : B.clay.build(), leaves: B.leaves.empty() ? null : B.leaves.build() };
+}
+
+function shadowed(m, cast = true) { m.castShadow = cast; m.receiveShadow = true; return m; }
+
+// Per-view extras for a kit: the two materials that carry a per-planter texture.
+export function kitMaterials(kit, M) {
+  const T = M.T;
+  const mulch = new THREE.MeshStandardMaterial({ map: T.mulch.map, alphaMap: kit.mulchMask, transparent: true, roughness: 1, metalness: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, clippingPlanes: M.block.clippingPlanes });
+  const contact = new THREE.MeshBasicMaterial({ color: 0x000000, alphaMap: contactRamp(), transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, clippingPlanes: M.block.clippingPlanes });
+  return { mulch, contact };
+}
+let _ramp = null;
+function contactRamp() {
+  if (_ramp) return _ramp;
+  const cv = document.createElement('canvas'); cv.width = 64; cv.height = 4;
+  const g = cv.getContext('2d'), gr = g.createLinearGradient(0, 0, 64, 0);
+  gr.addColorStop(0, '#fff'); gr.addColorStop(0.25, '#8a8a8a'); gr.addColorStop(0.6, '#2a2a2a'); gr.addColorStop(1, '#000');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 4);
+  _ramp = new THREE.CanvasTexture(cv); _ramp.colorSpace = THREE.NoColorSpace;
+  return _ramp;
+}
+
+class Ribbons {
+  constructor() { this.pos = []; this.idx = []; this.n = 0; }
+  line(pts, closed, w, y) {
+    const m = closed ? pts.length : pts.length - 1;
+    for (let i = 0; i < m; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy);
+      if (l < 1e-4) continue;
+      const nx = (-dy / l) * w / 2, ny = (dx / l) * w / 2, ex = (dx / l) * w / 2, ey = (dy / l) * w / 2;
+      const P = [[a[0] - ex + nx, a[1] - ey + ny], [a[0] - ex - nx, a[1] - ey - ny], [b[0] + ex - nx, b[1] + ey - ny], [b[0] + ex + nx, b[1] + ey + ny]];
+      for (const p of P) this.pos.push(wx(p[0]), y, wz(p[1]));
+      const o = this.n * 4; this.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); this.n++;
+    }
+  }
+  build() {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    const nor = new Float32Array(this.pos.length); for (let i = 1; i < nor.length; i += 3) nor[i] = 1;
+    g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    g.setIndex(this.idx);
+    return g;
+  }
+}
+
+function flatShape(ring, y) {
+  const s = new THREE.Shape();
+  ring.forEach((p, i) => { const x = p[0] - ORIGIN[0], yy = p[1] - ORIGIN[1]; if (i) s.lineTo(x, yy); else s.moveTo(x, yy); });
+  const g = new THREE.ShapeGeometry(s); g.rotateX(-Math.PI / 2); g.translate(0, y, 0);
+  return g;
+}
+
+/* ---- baked sky light (Blender, Cycles) ----
+   img/sky.webp is a top-down bake of how much of the sky each point of the ground and of the planter tops can
+   see, with the planting, trees, posts and basket in place (tools/bake_sky.py). It covers a 60 m square centred
+   on the scene origin; 1.0 is open sky, stored at half value. It dims the ambient light only: the sun still comes
+   from the shadow map. Until the picture has loaded, a white pixel stands in for it. */
+const SKY_BOX = new THREE.Vector3(-30, -30, 1 / 60);
+export const SKY = { value: null };
+export function loadSky(small, onLoad) {
+  const px = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); px.needsUpdate = true; SKY.value = px;
+  new THREE.TextureLoader().load(small ? 'img/sky_s.webp' : 'img/sky.webp', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; SKY.value = t; if (onLoad) onLoad(); });
+}
+// strength 0..1; the effect fades out between heights y0 and y1, because the bake describes ground level
+export function withSky(mat, strength = 1, y0 = 1.3, y1 = 2.4) {
+  if (!mat || !mat.isMeshStandardMaterial || mat.userData.sky) return mat;
+  mat.userData.sky = true;
+  const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey();
+  mat.onBeforeCompile = (sh, r) => {
+    prev.call(mat, sh, r);
+    sh.uniforms.uSky = SKY; sh.uniforms.uSkyBox = { value: SKY_BOX }; sh.uniforms.uSkyK = { value: new THREE.Vector3(strength, y0, y1) };
+    sh.vertexShader = 'varying vec3 vSkyP;\nvarying vec3 vSkyN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+      { vec4 skyP = vec4( transformed, 1.0 ); vec3 skyN = objectNormal;
+      #ifdef USE_INSTANCING
+        skyP = instanceMatrix * skyP; skyN = mat3( instanceMatrix ) * skyN;
+      #endif
+      vSkyP = ( modelMatrix * skyP ).xyz; vSkyN = normalize( mat3( modelMatrix ) * skyN ); }`);
+    sh.fragmentShader = 'uniform sampler2D uSky;\nuniform vec3 uSkyBox;\nuniform vec3 uSkyK;\nvarying vec3 vSkyP;\nvarying vec3 vSkyN;\n' + sh.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+      { vec3 skyN = normalize( vSkyN );
+        // an upright face reads the ground just in front of it
+        vec2 skyQ = vSkyP.xz + skyN.xz * ( 0.22 * ( 1.0 - abs( skyN.y ) ) );
+        vec2 skyUv = vec2( ( skyQ.x - uSkyBox.x ) * uSkyBox.z, 1.0 - ( skyQ.y - uSkyBox.y ) * uSkyBox.z );
+        float skyIn = step( 0.0, skyUv.x ) * step( skyUv.x, 1.0 ) * step( 0.0, skyUv.y ) * step( skyUv.y, 1.0 );
+        float skyVis = min( 1.0, texture2D( uSky, skyUv ).r * 2.0 );
+        skyVis = mix( 1.0, skyVis, skyIn * uSkyK.x * ( 1.0 - smoothstep( uSkyK.y, uSkyK.z, vSkyP.y ) ) );
+        irradiance *= skyVis; iblIrradiance *= skyVis; radiance *= mix( 1.0, skyVis, 0.6 ); }`);
+  };
+  mat.customProgramCacheKey = () => 'sky|' + prevKey;
+  mat.needsUpdate = true;
+  return mat;
+}
+// planting cards are darkened at their feet only; everything else up to head height
+export const skyFor = (m) => (m && m.alphaTest > 0 ? withSky(m, 0.6, 1.12, 1.75) : withSky(m));
+
+export function makeSky() {
+  const mat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { sun: { value: SUN.clone() }, zen: { value: new THREE.Color(0x2f6fc0) }, hor: { value: new THREE.Color(0xc4d9ec) }, gnd: { value: new THREE.Color(0x8d8a84) } },
+    vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `varying vec3 vDir; uniform vec3 sun, zen, hor, gnd;
+      void main(){ vec3 d = normalize(vDir); float h = d.y;
+        vec3 c = mix(hor, zen, pow(clamp(h, 0.0, 1.0), 0.5));
+        c = mix(c, gnd, smoothstep(0.0, -0.06, h));
+        float s = max(dot(d, sun), 0.0);
+        c += vec3(1.0, 0.93, 0.8) * (pow(s, 900.0) * 8.0 + pow(s, 14.0) * 0.16);
+        gl_FragColor = vec4(c, 1.0);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }`,
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), mat);
+  m.frustumCulled = false; m.renderOrder = -10;
+  return m;
+}
+export const HORIZON = 0xc4d9ec;
+
+export function makeLights(extent = 30, mapSize = 4096) {
+  const sun = new THREE.DirectionalLight(0xfff0d8, 3.4);
+  sun.position.copy(SUN).multiplyScalar(140);
+  sun.castShadow = true;
+  const c = sun.shadow.camera; c.left = -extent; c.right = extent; c.top = extent; c.bottom = -extent; c.near = 20; c.far = 320; c.updateProjectionMatrix();
+  sun.shadow.mapSize.set(mapSize, mapSize); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.2;
+  sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;
+  const hemi = new THREE.HemisphereLight(0xcfe0f5, 0x8f8a80, 0.55);
+  return { sun, hemi };
+}
+
+// Ground with broad tone variation so the tiling does not show.
+function ground(M) {
+  const g = new THREE.PlaneGeometry(1400, 1400, 70, 70); g.rotateX(-Math.PI / 2);
+  const p = g.attributes.position, uv = g.attributes.uv, col = new Float32Array(p.count * 3), n = makeNoise(909), n2 = makeNoise(910);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i);
+    uv.setXY(i, x / 3.3, z / 3.3);
+    const v = 0.9 + n(x * 0.03, z * 0.03) * 0.16 + n2(x * 0.011, z * 0.011) * 0.06;
+    col[i * 3] = v * 1.01; col[i * 3 + 1] = v; col[i * 3 + 2] = v * 0.985;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const m = new THREE.Mesh(g, M.asphalt); m.receiveShadow = true;
+  return m;
+}
+
+// Everything in the drawing that is not one of the four planters, as paint on the asphalt.
+function planUnderlay(kits) {
+  const thin = new Ribbons(), bold = new Ribbons(), grp = new THREE.Group();
+  // a line that only traces the foot of one of the four planters would read as a painted kerb
+  const hugs = (pts) => kits.some((k) => { let n = 0; for (const p of pts) if (Math.abs(k.field.sample(p[0], p[1])) < 0.7 && p[0] > k.field.x0 && p[1] > k.field.y0 && p[0] < k.field.x0 + k.field.size[0] && p[1] < k.field.y0 + k.field.size[1]) n++; return n > pts.length * 0.6; });
+  for (const r of G.rides) for (const pl of r.pls) thin.line(pl, false, 0.05, 0.012);
+  for (const l of G.lines) if (!hugs(l.pts)) thin.line(l.pts, !!l.closed, 0.07, 0.012);
+  for (const g of G.games) thin.line(g.fp, true, 0.07, 0.012);
+  for (const k of G.kiosks) thin.line(k.fp, true, 0.07, 0.012);
+  const fills = [];
+  for (const p of G.planters) {
+    if (FEATURED.includes(p.id)) continue;
+    bold.line(p.outer, true, 0.11, 0.014);
+    for (const r of p.inners) { thin.line(r, true, 0.045, 0.013); fills.push(flatShape(r, 0.01)); }
+  }
+  const paint = (op, c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
+  const a = new THREE.Mesh(thin.build(), paint(0.3, 0xf2f4f1)), b = new THREE.Mesh(bold.build(), paint(0.5, 0xf2f4f1));
+  a.receiveShadow = b.receiveShadow = true; grp.add(a, b);
+  const fm = paint(0.16, 0x9fc48a);
+  for (const f of fills) { const m = new THREE.Mesh(f, fm); m.receiveShadow = true; grp.add(m); }
+  const hm = paint(0.045, 0xffffff);
+  for (const f of G.fills) { if (f.pts.length < 3) continue; const m = new THREE.Mesh(flatShape(f.pts, 0.008), hm); m.receiveShadow = true; grp.add(m); }
+  return grp;
+}
+
+// Teal shapes painted on the asphalt, as in the site photos. Where they lie here is approximate; none is
+// drawn close to a wall, and none appears in the detail view, so paint is not mistaken for water.
+const PAINT = [[-102.3, -90.6, 2.7, 1.9, 0.3], [-110.6, -75, 2.2, 3.3, 1.1], [-95.2, -68.4, 1.9, 2.9, 2.2], [-117, -82, 3.1, 2.1, 3.0], [-98, -55, 3.4, 2.2, 4.1], [-112, -108, 3.6, 2.0, 5.2]];
+function paintShapes() {
+  const grp = new THREE.Group(), mat = new THREE.MeshStandardMaterial({ color: 0x17a2a7, roughness: 0.82, metalness: 0, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, side: THREE.DoubleSide });
+  for (const [cx, cy, rx, ry, ph] of PAINT) {
+    const ring = [];
+    for (let i = 0; i < 56; i++) { const a = i / 56 * Math.PI * 2, r = 1 + 0.2 * Math.sin(2 * a + ph) + 0.13 * Math.sin(3 * a + ph * 2.3) + 0.06 * Math.sin(5 * a + ph * 0.7); ring.push([cx + Math.cos(a) * rx * r, cy + Math.sin(a) * ry * r]); }
+    const m = new THREE.Mesh(flatShape(ring, 0.006), mat); m.receiveShadow = true; grp.add(m);
+  }
+  return grp;
+}
+
+// Build the garden scene. kits: featured planter kits. M: material library (no clipping).
+export function buildGarden(kits, M, opts = {}) {
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(HORIZON, 45, 210);
+  scene.add(makeSky(), ground(M), paintShapes(), planUnderlay(kits));
+  const lights = makeLights(31, opts.shadow || 4096); scene.add(lights.sun, lights.sun.target, lights.hemi);
+
+  const pick = [], items = {};
+  for (const kit of kits) {
+    const extra = kitMaterials(kit, M), grp = new THREE.Group();
+    const pm = planterMeshes(kit.geo, M, extra); grp.add(pm.grp);
+    grp.add(shadowed(new THREE.Mesh(kit.flora, M.floraFree)));
+    if (kit.solids) grp.add(shadowed(new THREE.Mesh(kit.solids, M.matte)));
+    const tr = buildTrees(kit.trees);
+    if (tr.wood) grp.add(shadowed(new THREE.Mesh(tr.wood, M.bark)));
+    if (tr.birch) grp.add(shadowed(new THREE.Mesh(tr.birch, M.birch)));
+    if (tr.leaves) grp.add(shadowed(new THREE.Mesh(tr.leaves, M.floraFree)));
+    const su = buildSupports(kit.supports, kit.poles);
+    if (su.metal) grp.add(shadowed(new THREE.Mesh(su.metal, M.metal)));
+    if (su.clay) grp.add(shadowed(new THREE.Mesh(su.clay, M.matte)));
+    if (su.leaves) grp.add(shadowed(new THREE.Mesh(su.leaves, M.floraFree)));
+    scene.add(grp);
+    // picking: the solid outline and the crowns
+    const hull = new THREE.Mesh(hullGeom(kit.pl, WALL_H + 0.5), new THREE.MeshBasicMaterial()); hull.userData.id = kit.id; pick.push(hull);
+    for (const t of tr.info) { const s = new THREE.Mesh(new THREE.SphereGeometry(t.r * 0.9, 10, 8), hull.material); s.position.copy(t.c); s.updateMatrixWorld(); s.userData.id = kit.id; pick.push(s); }
+    // selection ring on the ground
+    const rb = new Ribbons(); rb.line(offsetRing(kit.pl.outer, 0.34), true, 0.13, 0.02);
+    const ring = new THREE.Mesh(rb.build(), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, toneMapped: false }));
+    ring.visible = false; scene.add(ring);
+    items[kit.id] = { grp, ring, trees: tr.info };
+  }
+  // the big basket
+  const bk = bigBasket(M); bk.position.set(wx(BASKET.p[0]), SOIL_TOP - 0.03, wz(BASKET.p[1])); bk.scale.setScalar(0.92); scene.add(bk);
+  { const s = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), new THREE.MeshBasicMaterial()); s.position.set(bk.position.x, 2.2, bk.position.z); s.updateMatrixWorld(); s.userData.id = BASKET.planter; pick.push(s); }
+
+  // context: benches from the drawing
+  const c0 = [ORIGIN[0], ORIGIN[1]];
+  const bb = new MeshBatch();
+  for (const b of G.benches) if (near(b.p, c0, 70)) addBench(b, bb);
+  if (!bb.empty()) scene.add(shadowed(new THREE.Mesh(bb.build(), M.matte)));
+  scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
+  return { scene, lights, pick, items };
+}

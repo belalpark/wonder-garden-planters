@@ -1,0 +1,44 @@
+name: Publish site
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-site
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Water model tests
+        run: node test/sim.test.mjs
+
+      - name: Build the published folder
+        run: |
+          rm -rf public
+          cp -r site public
+          node tools/stamp.mjs public "${GITHUB_SHA::10}"
+          echo "wondergarden.aitcosa.net" > public/CNAME
+          touch public/.nojekyll
+          printf '{"commit":"%s","built":"%s"}\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > public/build-info.json
+
+      - name: Push to the gh-pages branch
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd public
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Publish ${GITHUB_SHA::10}"
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
