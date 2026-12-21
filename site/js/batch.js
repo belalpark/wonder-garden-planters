@@ -3,17 +3,19 @@ import * as THREE from 'three';
 
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
 
-// Merges arbitrary indexed geometries, each with a transform and a flat colour.
+// Merges arbitrary indexed geometries, each with a transform and a flat colour (color null: keep the
+// geometry's own vertex colours, for a part built in a batch of its own and then placed as a whole).
 export class MeshBatch {
   constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; this.idx = []; this.count = 0; }
   add(geom, matrix, color, uvScale = null) {
     const p = geom.attributes.position, n = geom.attributes.normal, u = geom.attributes.uv, base = this.count;
+    const vc = color ? null : geom.attributes.color;
     _nm.getNormalMatrix(matrix);
     for (let i = 0; i < p.count; i++) {
       _v.fromBufferAttribute(p, i).applyMatrix4(matrix); this.pos.push(_v.x, _v.y, _v.z);
       _n.fromBufferAttribute(n, i).applyMatrix3(_nm).normalize(); this.nor.push(_n.x, _n.y, _n.z);
       if (u) this.uv.push(u.getX(i) * (uvScale ? uvScale[0] : 1), u.getY(i) * (uvScale ? uvScale[1] : 1)); else this.uv.push(0, 0);
-      this.col.push(color.r, color.g, color.b);
+      if (vc) this.col.push(vc.getX(i), vc.getY(i), vc.getZ(i)); else this.col.push(color.r, color.g, color.b);
     }
     if (geom.index) { const a = geom.index.array; for (let i = 0; i < a.length; i++) this.idx.push(a[i] + base); }
     else for (let i = 0; i < p.count; i++) this.idx.push(base + i);

@@ -96,7 +96,7 @@ export function makeDetail(kits, T) {
     const add = (geom, mat) => { if (!geom) return; const m = new THREE.Mesh(geom, mat); m.castShadow = m.receiveShadow = true; grp.add(m); };
     const tr = buildTrees(kit.trees.filter((ti) => inBlock(DATA.trees[ti].p, 0.35)));
     add(tr.wood, M.bark); add(tr.birch, M.birch); add(tr.leaves, M.floraFree);
-    const su = buildSupports(kit.supports.filter((s) => inBlock(s.s.p, 0.3)), kit.poles.filter((p) => inBlock(p.p, 0.3)));
+    const su = buildSupports(kit.supports.filter((s) => inBlock(s.s.p, 0.3)), kit.poles.filter((p) => p.k === 'p4' && inBlock(p.p, 0.3)));
     add(su.metal, M.metal); add(su.clay, M.matte); add(su.leaves, M.floraFree);
 
     // ground of the sample

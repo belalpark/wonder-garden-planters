@@ -106,13 +106,30 @@ export function addBench(b, B) {
   for (const x of [-0.75, 0.75]) { put(leg, x, 0.215, 0, 0, BLACK); put(back, x, 0.66, 0.27, -0.3, BLACK); }
 }
 
-// a lighting pole standing in a planter
+// The drawing's AVL blocks: 'AVL POLE 4M' (p4), 'AVL TOWER 10m' (t10) and 'AVL TOWER 12m' (t12), in planters or on
+// the ground. A pole: a 4 m lamp post with two lamps. A tower: a dark mast of the drawing's height with lights and
+// a loudspeaker at the head, as the masts in the site photos; the head is illustrative.
 export function addPole(p, B, y0 = SOIL_TOP) {
+  if (p.k === 't10' || p.k === 't12') return addMast(p, B, y0);
   const b = V(wx(p.p[0]), y0 - 0.03, wz(p.p[1])), t = b.clone().add(V(0, 4, 0));
   B.bar(b, t, 0.05, 0.04, BLACK, 10);
   B.bar(t.clone().add(V(-0.35, -0.08, 0)), t.clone().add(V(0.35, -0.08, 0)), 0.02, 0.02, BLACK, 6);
   const lamp = new THREE.BoxGeometry(0.16, 0.1, 0.2), m = new THREE.Matrix4();
   for (const x of [-0.35, 0.35]) { m.compose(t.clone().add(V(x, -0.15, 0.05)), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, 0, 0)), V(1, 1, 1)); B.add(lamp, m, BLACK); }
+}
+
+const MAST = new THREE.Color(0x2c3833), HEAD = new THREE.Color(0x16191b);
+const MAST_FOOT = new THREE.CylinderGeometry(0.32, 0.32, 0.35, 8), LAMP = new THREE.CylinderGeometry(0.12, 0.16, 0.32, 10), SPEAKER = new THREE.BoxGeometry(0.34, 0.6, 0.32);
+function addMast(p, B, y0) {
+  const H = p.k === 't12' ? 12 : 10, b = V(wx(p.p[0]), y0 - 0.03, wz(p.p[1])), t = b.clone().add(V(0, H, 0));
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion();
+  m.compose(b.clone().add(V(0, 0.175, 0)), q, V(1, 1, 1)); B.add(MAST_FOOT, m, MAST);
+  B.bar(b, t, 0.13, 0.08, MAST, 10);
+  const arm = 0.75;
+  B.bar(t.clone().add(V(-arm, -0.25, 0)), t.clone().add(V(arm, -0.25, 0)), 0.04, 0.04, MAST, 6);
+  q.setFromEuler(new THREE.Euler(0.7, 0, 0));
+  for (const x of [-arm, -arm / 3, arm / 3, arm]) { m.compose(t.clone().add(V(x, -0.45, 0.06)), q, V(1, 1, 1)); B.add(LAMP, m, HEAD); }
+  m.compose(t.clone().add(V(0, -1.2, 0.2)), q.identity(), V(1, 1, 1)); B.add(SPEAKER, m, HEAD);
 }
 
 // plain massing for a kiosk footprint

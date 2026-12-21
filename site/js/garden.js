@@ -1,15 +1,17 @@
 // The garden view: the four planters in full; the other planters of the drawing in 3D through whole.js,
-// built in full when the camera comes close; rides, kiosks and other line work as paint on the asphalt.
+// built in full when the camera comes close; the rides, kiosks and game booths in 3D through fair.js, and the
+// rest of the line work as paint on the asphalt.
 import * as THREE from 'three';
 import G from '../data/garden.js';
 import { SOIL_TOP, ORIGIN, WALL_H, SUN, wx, wz, offsetRing, lin } from './const.js';
-import { planterField, makeNoise, bbox, pointInPoly, distToRing } from './geo.js';
+import { planterField, makeNoise, bbox, pointInPoly, distToRing, polyArea } from './geo.js';
 import { MeshBatch, QuadBatch } from './batch.js';
 import { buildPlanterGeometry, planterMeshes, maskTexture, hullGeom } from './planter.js';
 import { makeDesign, plantPlanter } from './flora.js';
 import { addTree } from './tree.js';
 import { addSupport, bigBasket, addBench, addPole } from './props.js';
 import { buildWhole } from './whole.js';
+import { buildFair } from './fair.js';
 
 export const DATA = G;
 export const FEATURED = G.featured;
@@ -204,19 +206,22 @@ function ground(M) {
   return m;
 }
 
-// Rides, games, kiosks and the other line work of the drawing, as paint on the asphalt.
+// Rides, games, kiosks and the other line work of the drawing, as paint on the asphalt. The lines of the rides,
+// kiosks and game booths are a mesh of their own (userData.fairLines), hidden once fair.js has built them in 3D.
 function planUnderlay() {
-  const thin = new Ribbons(), grp = new THREE.Group();
+  const thin = new Ribbons(), fl = new Ribbons(), grp = new THREE.Group();
   // a line that only traces the foot of a planter would read as a painted kerb
   const rings = G.planters.map((p) => ({ o: p.outer, b: bbox(p.outer) }));
   const nearRing = (q) => rings.some((r) => q[0] > r.b[0] - 1 && q[0] < r.b[2] + 1 && q[1] > r.b[1] - 1 && q[1] < r.b[3] + 1 && distToRing(q[0], q[1], r.o) < 0.7);
   const hugs = (pts) => { let n = 0; for (const q of pts) if (nearRing(q)) n++; return n > pts.length * 0.6; };
-  for (const r of G.rides) for (const pl of r.pls) thin.line(pl, false, 0.05, 0.012);
+  for (const r of G.rides) for (const pl of r.pls) fl.line(pl, false, 0.05, 0.012);
   for (const l of G.lines) if (!hugs(l.pts)) thin.line(l.pts, !!l.closed, 0.07, 0.012);
-  for (const g of G.games) thin.line(g.fp, true, 0.07, 0.012);
-  for (const k of G.kiosks) thin.line(k.fp, true, 0.07, 0.012);
+  for (const g of G.games) fl.line(g.fp, true, 0.07, 0.012);
+  for (const k of G.kiosks) fl.line(k.fp, true, 0.07, 0.012);
   const paint = (op, c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
-  const a = new THREE.Mesh(thin.build(), paint(0.3, 0xf2f4f1)); a.receiveShadow = true; grp.add(a);
+  const lineMat = paint(0.3, 0xf2f4f1);
+  const a = new THREE.Mesh(thin.build(), lineMat); a.receiveShadow = true; grp.add(a);
+  const f = new THREE.Mesh(fl.build(), lineMat); f.receiveShadow = true; grp.add(f); grp.userData.fairLines = f;
   const shapes = G.fills.filter((f) => f.pts.length >= 3).map((f) => { const sh = new THREE.Shape(); f.pts.forEach((p, i) => { const x = p[0] - ORIGIN[0], y = p[1] - ORIGIN[1]; if (i) sh.lineTo(x, y); else sh.moveTo(x, y); }); return sh; });
   if (shapes.length) { const g = new THREE.ShapeGeometry(shapes); g.rotateX(-Math.PI / 2); g.translate(0, 0.008, 0); const m = new THREE.Mesh(g, paint(0.045, 0xffffff)); m.receiveShadow = true; grp.add(m); }
   return grp;
@@ -239,7 +244,8 @@ function paintShapes() {
 export function buildGarden(kits, M, opts = {}) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(HORIZON, 45, 210);
-  scene.add(makeSky(), ground(M), paintShapes(), planUnderlay());
+  const underlay = planUnderlay();
+  scene.add(makeSky(), ground(M), paintShapes(), underlay);
   const lights = makeLights(31, opts.shadow || 4096); scene.add(lights.sun, lights.sun.target, lights.hemi);
 
   const pick = [], items = {};
@@ -280,17 +286,30 @@ export function buildGarden(kits, M, opts = {}) {
   function markOther(id) {
     for (const k of Object.keys(others)) others[k].visible = k === id;
     if (!id || others[id] || items[id]) return;
-    const pl = G.planters.find((p) => p.id === id); if (!pl) return;
-    const rb = new Ribbons(); rb.line(offsetRing(pl.outer, 0.34), true, 0.13, 0.02);
+    let ring, w = 0.13;
+    const it = id.includes(':') && garden.fair && garden.fair.items.find((i) => i.id === id);
+    if (it) {   // a ride, kiosk or game booth: just outside its fence or its walls
+      if (!it.fp) return;
+      ring = offsetRing(polyArea(it.fp) < 0 ? it.fp.slice().reverse() : it.fp, it.kind ? 0.45 : 0.8); w = it.kind ? 0.13 : 0.24;
+    } else {
+      const pl = G.planters.find((p) => p.id === id); if (!pl) return;
+      ring = offsetRing(pl.outer, 0.34);
+    }
+    const rb = new Ribbons(); rb.line(ring, true, w, 0.02);
     const m = new THREE.Mesh(rb.build(), otherMat); scene.add(m); others[id] = m;
   }
-  const garden = { scene, lights, pick, items, whole: null, markOther, ready: null };
+  const garden = { scene, lights, pick, items, whole: null, fair: null, markOther, ready: null };
   // The other 38 planters, their trees, posts and poles: built when asked (after the first picture), a few at a
   // time, so the page opens as fast as it did with the four alone. Resolves when they are in the scene.
   garden.buildRest = () => garden.ready || (garden.ready = (async () => {
     const whole = await buildWhole({ M, makeKit, kitMaterials, buildSupports, small: !!opts.small, contactRamp: contactRamp() });
     whole.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
     scene.add(whole.group); pick.push(...whole.pick); garden.whole = whole;
+    // the rides, kiosks and game booths of the drawing
+    const fair = await buildFair({ small: !!opts.small });
+    fair.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
+    scene.add(fair.group); pick.push(...fair.pick); garden.fair = fair;
+    underlay.userData.fairLines.visible = false;
     return whole;
   })());
   return garden;

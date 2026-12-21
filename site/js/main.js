@@ -15,6 +15,7 @@ import { LAYERS, layerButton } from './layers.js';
 import { t, fmt, onLang } from './i18n.js';
 import { photo1, still, go as goTo, layers2 } from './page.js';
 import { makeTour, placePoints, TOUR_PLANTER, POINTS } from './tour.js';
+import { RIDES, STAND_KIND } from './fair.js';
 import { readState, saveState } from './store.js';
 
 const $ = (s) => document.querySelector(s);
@@ -432,7 +433,34 @@ async function start(saved) {
   // ---------------- a planter that is not one of the four: its number and its figures from the drawing ----------------
   const pcard = $('#pcard');
   let pcardId = null, pcardEntry = 0;
+  const RIDE_KIND = { tilt: 'rk_tilt', spin: 'rk_spin', family: 'rk_family', round: 'rk_round', crosses: 'rk_crosses', drop: 'rk_drop', cars: 'rk_cars', arms: 'rk_arms', loops: 'rk_loops', coaster: 'rk_coaster', cups: 'rk_cups', arm: 'rk_arm', kids: 'rk_kids' };
+  const STAND_TYPE = { retail: 'k_retail', fb: 'k_fb', ticket: 'k_ticket', game: 'k_game' };
+  const fairItem = (id) => (id && id.includes(':') && garden.fair ? garden.fair.items.find((i) => i.id === id) : null);
+  // a ride, kiosk or game booth of the drawing: what it is, its size on the drawing, its height and where that comes from
+  function fillFair(it) {
+    pcard.textContent = '';
+    const x = el('button', 'pc-x', '×'); x.type = 'button'; x.setAttribute('aria-label', t('pcClose')); x.addEventListener('click', () => closeCard());
+    const ride = it.id.startsWith('ride:') ? RIDES.find((r) => 'ride:' + r.id === it.id) : null;
+    const title = t(ride ? 'fcRide' : it.kind === 'game' ? 'fcGame' : 'fcKiosk', { name: it.name });
+    const h = el('h3', '', title); pcard.setAttribute('aria-label', title);
+    const dl = el('dl');
+    const row = (k, v, note) => { const d = el('div'), dd = el('dd'); if (typeof v === 'string') dd.className = 'pc-txt'; dd.append(v); if (note) dd.append(el('small', 'pc-from', note)); d.append(el('dt', '', t(k)), dd); dl.append(d); };
+    const metres = (v) => { const s = el('span'); s.append(el('span', 'num', v), ' ', t('mU')); return s; };
+    if (ride) {
+      row('fcShown', t(RIDE_KIND[ride.kind]));
+      row('fcSize', metres(ride.size));
+      row('fcH', metres(fmt(ride.h, ride.h % 1 ? 1 : 0)), t(ride.src === 'dwg' ? 'fcFromDwg' : 'fcEst'));
+    } else {
+      const f = it.fp, side = (a, b) => fmt(Math.hypot(b[0] - a[0], b[1] - a[1]), 1).replace(/\.0$/, '');
+      row('fcType', t(STAND_TYPE[it.kind]));
+      if (it.code && it.code !== 'SG') row('fcCode', el('span', 'num', it.code));
+      row('fcSize', metres(side(f[0], f[1]) + ' × ' + side(f[1], f[2])));
+      row('fcH', metres(fmt(STAND_KIND[it.kind].h, 1)), t('fcEst'));
+    }
+    pcard.append(x, h, dl, el('p', 'pc-src', t(ride ? 'fcSrcRide' : 'fcSrcStand')));
+  }
   function fillCard() {
+    const fi = fairItem(pcardId); if (fi) { fillFair(fi); return; }
     const pl = DATA.planters.find((p) => p.id === pcardId); if (!pl) return;
     pcard.textContent = '';
     const x = el('button', 'pc-x', '×'); x.type = 'button'; x.setAttribute('aria-label', t('pcClose')); x.addEventListener('click', () => closeCard());
@@ -447,20 +475,23 @@ async function start(saved) {
     pcard.append(x, h, dl, el('p', 'pc-src', t('pcSrc')));
   }
   function showCard(id, move) {
-    if (!DATA.planters.some((p) => p.id === id)) return;
+    const fi = fairItem(id);
+    if (!fi && !DATA.planters.some((p) => p.id === id)) return;
     if (tour) tour.close();
     pcardId = id; fillCard();
     const fresh = pcard.hidden; pcard.hidden = false;
     if (fresh) pcardEntry = opened(() => closeCard(true));
     garden.markOther(id); gDirty = true;
-    const it = move && garden.whole && garden.whole.items.find((i) => i.id === id);
+    const it = move && (fi || (garden.whole && garden.whole.items.find((i) => i.id === id)));
     if (it) {
       // from afar: fly in from the same side, about 35 degrees up, near enough to see it built in full
-      const D = Math.max(26, it.r * 2.6), off = gCam.position.clone().sub(gCtl.target);
+      // (a tall ride: far enough back for its height, aiming a third of the way up)
+      const tall = fi && !fi.kind ? Math.min(fi.top || 0, 60) : 0;
+      const D = Math.max(26, it.r * 2.6, tall * 1.5), off = gCam.position.clone().sub(gCtl.target);
       if (gCam.position.distanceTo(it.c) > D * 1.3) {
         off.y = 0; if (off.lengthSq() < 1e-6) off.set(0, 0, 1);
         off.setLength(D * Math.cos(0.6)); off.y = D * Math.sin(0.6);
-        const to = it.c.clone(); to.y = 0.9;
+        const to = it.c.clone(); to.y = Math.max(0.9, tall / 3);
         atHome = false; atWhole = false;
         if (still) { gCtl.target.copy(to); gCam.position.copy(to).add(off); gCtl.update(); }
         else fly = { t0: performance.now(), a: gCtl.target.clone(), b: to, pa: gCam.position.clone(), pb: to.clone().add(off) };
