@@ -5,10 +5,12 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeTextures, makeMaterials } from './mat.js';
-import { makeKit, buildGarden, makeSky, loadSky, FEATURED } from './garden.js';
+import { makeKit, buildGarden, makeSky, loadSky, FEATURED, DATA } from './garden.js';
+import { uniqueTrees } from './whole.js';
+import { opened, closed } from './back.js';
 import { makeDetail } from './detail.js';
 import { simulate, at, wetDepthCm, defaultDuration, DEFAULTS } from './sim.js';
-import { toW, WALL_H } from './const.js';
+import { toW, WALL_H, wx, wz } from './const.js';
 import { LAYERS, layerButton } from './layers.js';
 import { t, fmt, onLang } from './i18n.js';
 import { photo1, still, go as goTo, layers2 } from './page.js';
@@ -52,7 +54,7 @@ async function start(saved) {
   const kits = [];
   for (const id of FEATURED) { kits.push(makeKit(id)); await pause(); }
   loadSky(small, () => hook.setDirty && hook.setDirty());
-  const garden = buildGarden(kits, M, { shadow: small ? 2048 : 4096 });
+  const garden = buildGarden(kits, M, { shadow: small ? 2048 : 4096, small });
   await pause();
   const detail = makeDetail(kits, T);
   for (const [r, sc] of [[gR, garden.scene], [dR, detail.scene]]) {
@@ -67,43 +69,99 @@ async function start(saved) {
   const HOME = { pos: new THREE.Vector3(23, 13.5, 31), target: new THREE.Vector3(0, 0.9, -0.5), dir: new THREE.Vector3(23, 12.6, 32.5).normalize() };
   const fitPts = [], probe = new THREE.PerspectiveCamera(), fv = new THREE.Vector3();
   for (const k of kits) { const b = k.pl.bb || [Math.min(...k.pl.outer.map((p) => p[0])), Math.min(...k.pl.outer.map((p) => p[1])), Math.max(...k.pl.outer.map((p) => p[0])), Math.max(...k.pl.outer.map((p) => p[1]))]; for (const x of [b[0], b[2]]) for (const y of [b[1], b[3]]) for (const h of [0, 4.6]) fitPts.push(toW([x, y], h)); }
-  function fitHome() {
-    probe.fov = gCam.fov; probe.aspect = gCam.aspect; probe.near = gCam.near; probe.far = gCam.far; probe.updateProjectionMatrix();
-    // a tall pane looks down more steeply; of the views from the entrance side, take the one that fills the pane best
-    const elev = THREE.MathUtils.clamp(0.56 - 0.2 * (gCam.aspect - 0.8) / 0.6, 0.36, 0.56), dir = new THREE.Vector3();
-    const dashRow = $('#dash-row'), low = -0.8 + 2 * (dashRow ? dashRow.offsetHeight : 0) / Math.max(1, gardenEl.clientHeight);   // clear of the footer
-    let best = Infinity;
-    for (let az = -60; az <= 60; az += 10) {
-      const a = az * Math.PI / 180; dir.set(Math.sin(a) * Math.cos(elev), Math.sin(elev), Math.cos(a) * Math.cos(elev));
-      let lo = 12, hi = 88;
-      for (let i = 0; i < 12; i++) {
-        const d = (lo + hi) / 2; probe.position.copy(HOME.target).addScaledVector(dir, d); probe.lookAt(HOME.target); probe.updateMatrixWorld();
-        let ok = true; for (const p of fitPts) { fv.copy(p).project(probe); if (Math.abs(fv.x) > 0.95 || fv.y > 0.76 || fv.y < low) { ok = false; break; } }
-        if (ok) hi = d; else lo = d;
-      }
-      if (hi < best - 0.4) { best = hi; HOME.dir.copy(dir); }
-    }
-    HOME.pos.copy(HOME.target).addScaledVector(HOME.dir, best);
+  // The whole drawing: every planter, up to the height of the trees.
+  const WHOLE = { pos: new THREE.Vector3(), target: new THREE.Vector3(), dir: HOME.dir.clone() }, wholePts = [], SITE = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const p of DATA.planters) {
+    const b = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const q of p.outer) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); }
+    for (let i = 0; i < 4; i++) SITE[i] = i < 2 ? Math.min(SITE[i], b[i]) : Math.max(SITE[i], b[i]);
+    for (const x of [b[0], b[2]]) for (const y of [b[1], b[3]]) for (const h of [0, 6]) wholePts.push(toW([x, y], h));
   }
-  let atHome = true;
+  const SITE_C = toW([(SITE[0] + SITE[2]) / 2, (SITE[1] + SITE[3]) / 2], 0.5);
+  WHOLE.target.copy(SITE_C);
+  // Of the views from the entrance side, take the one that fits pts into the pane at the shortest distance.
+  // o.elev: the height of the eye (radians), else by the shape of the pane; o.az: [from, to, step] in degrees;
+  // o.centre: slide the target over the ground so pts sit in the middle of the free part of the pane.
+  function fitTo(V, pts, lo0, hi0, o = {}) {
+    probe.fov = gCam.fov; probe.aspect = gCam.aspect; probe.near = 0.3; probe.far = gCam.far; probe.updateProjectionMatrix();
+    // a tall pane looks down more steeply
+    const elev = o.elev ?? THREE.MathUtils.clamp(0.56 - 0.2 * (gCam.aspect - 0.8) / 0.6, 0.36, 0.56), dir = new THREE.Vector3();
+    const dashRow = $('#dash-row'), low = -0.8 + 2 * (dashRow ? dashRow.offsetHeight : 0) / Math.max(1, gardenEl.clientHeight);   // clear of the footer
+    const T = V.target.clone(), base = V.target.clone(), bestT = V.target.clone(), th = Math.tan(THREE.MathUtils.degToRad(gCam.fov) / 2);
+    const aim = (d) => { probe.position.copy(T).addScaledVector(dir, d); probe.lookAt(T); probe.updateMatrixWorld(); };
+    const fits = (d) => { aim(d); for (const p of pts) { fv.copy(p).project(probe); if (Math.abs(fv.x) > 0.95 || fv.y > 0.76 || fv.y < low) return false; } return true; };
+    const dist = () => { let lo = lo0, hi = hi0; for (let i = 0; i < 12; i++) { const d = (lo + hi) / 2; if (fits(d)) hi = d; else lo = d; } return hi; };
+    const right = new THREE.Vector3(), fwd = new THREE.Vector3();
+    let best = Infinity;
+    const [a0, a1, as] = o.az || [-60, 60, 10];
+    for (let az = a0; az <= a1; az += as) {
+      const a = az * Math.PI / 180; dir.set(Math.sin(a) * Math.cos(elev), Math.sin(elev), Math.cos(a) * Math.cos(elev));
+      T.copy(base);
+      let d = dist();
+      if (o.centre) {
+        right.set(dir.z, 0, -dir.x).normalize(); fwd.set(-dir.x, 0, -dir.z).normalize();
+        for (let k = 0; k < 3; k++) {
+          aim(d);
+          let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+          for (const p of pts) { fv.copy(p).project(probe); x0 = Math.min(x0, fv.x); x1 = Math.max(x1, fv.x); y0 = Math.min(y0, fv.y); y1 = Math.max(y1, fv.y); }
+          T.addScaledVector(right, (x0 + x1) / 2 * d * th * gCam.aspect).addScaledVector(fwd, ((y0 + y1) / 2 - (0.76 + low) / 2) * d * th / Math.sin(elev));
+          d = dist();
+        }
+      }
+      if (d < best - 0.4) { best = d; V.dir.copy(dir); bestT.copy(T); }
+    }
+    V.target.copy(bestT);
+    V.pos.copy(V.target).addScaledVector(V.dir, best);
+  }
+  const fitHome = () => fitTo(HOME, fitPts, 12, 88);
+  // the whole drawing from higher up, turned to fit the pane, its planters in the middle
+  const fitWhole = () => { WHOLE.target.copy(SITE_C); fitTo(WHOLE, wholePts, 60, 900, { elev: THREE.MathUtils.clamp(1.15 - 0.25 * (gCam.aspect - 0.6), 0.9, 1.15), az: [-90, 90, 10], centre: true }); };
+  let atHome = true, atWhole = false;
   gCam.position.copy(HOME.pos);
   const gCtl = new OrbitControls(gCam, gCanvas);
   gCtl.target.copy(HOME.target);
   gCtl.enableDamping = !still; gCtl.dampingFactor = 0.1; gCtl.zoomToCursor = true;
-  gCtl.minDistance = 3; gCtl.maxDistance = 90; gCtl.maxPolarAngle = Math.PI * 0.49; gCtl.screenSpacePanning = false;
+  gCtl.minDistance = 3; gCtl.maxDistance = 460; gCtl.maxPolarAngle = Math.PI * 0.49; gCtl.screenSpacePanning = false;
   // moving the map: hold the wheel (middle button) down and drag; the right button and Shift + drag still work
   gCtl.mouseButtons.MIDDLE = THREE.MOUSE.PAN;
   gCanvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });   // no autoscroll on Windows
   gCanvas.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
-  let gDirty = true, fly = null;
-  gCtl.addEventListener('change', () => { const tg = gCtl.target; if (tg.length() > 60) tg.setLength(60); tg.y = Math.max(0, Math.min(4, tg.y)); gDirty = true; });
-  gCtl.addEventListener('start', () => { fly = null; atHome = false; });
+  let gDirty = true, fly = null, dragging = false, lastMove = 0, lodPending = true, lodHold = 0;
+  // the target stays over the drawing
+  const BOX = { x0: wx(SITE[0]) - 15, x1: wx(SITE[2]) + 15, z0: wz(SITE[3]) - 15, z1: wz(SITE[1]) + 15 };
+  // Fog, the near plane and the sun's shadow box follow the view: close up the shadows are sharp, from afar they
+  // cover the whole drawing.
+  const shadowBox = { x: 0, z: 0, E: 0 }, look = new THREE.Vector3();
+  // At the opening distance or closer, fog and shadows are as they were with the four planters alone; farther
+  // out both grow with the distance.
+  function viewChanged() {
+    const d = gCam.position.distanceTo(gCtl.target), fog = garden.scene.fog;
+    const k = Math.max(1, d / Math.max(20, HOME.pos.distanceTo(HOME.target)));
+    fog.near = 45 * k; fog.far = 210 * k;
+    const np = THREE.MathUtils.clamp(d * 0.004, 0.3, 3);
+    if (Math.abs(np - gCam.near) > 0.02) { gCam.near = np; gCam.updateProjectionMatrix(); }
+    const E = Math.min(230, 31 * k);
+    look.copy(gCtl.target).sub(gCam.position); look.y = 0; if (look.lengthSq() > 1e-6) look.normalize();
+    const cx = gCtl.target.x + look.x * (E - 31) * 0.3, cz = gCtl.target.z + look.z * (E - 31) * 0.3;
+    if (!shadowBox.E || Math.abs(E - shadowBox.E) > shadowBox.E * 0.2 || Math.hypot(cx - shadowBox.x, cz - shadowBox.z) > E / 6) {
+      shadowBox.E = E; shadowBox.x = cx; shadowBox.z = cz; garden.lights.follow(cx, cz, E);
+    }
+  }
+  gCtl.addEventListener('change', () => {
+    const tg = gCtl.target;
+    tg.x = Math.min(BOX.x1, Math.max(BOX.x0, tg.x)); tg.z = Math.min(BOX.z1, Math.max(BOX.z0, tg.z)); tg.y = Math.max(0, Math.min(4, tg.y));
+    lastMove = performance.now(); viewChanged(); gDirty = true;
+  });
+  gCtl.addEventListener('start', () => { fly = null; atHome = false; atWhole = false; dragging = true; });
+  gCtl.addEventListener('end', () => { dragging = false; });
   function resizeGarden() {
     const w = gardenEl.clientWidth, h = gardenEl.clientHeight; if (!gR || !w || !h) return;
     gR.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); gR.setSize(w, h, false);
     gCam.aspect = w / h; gCam.updateProjectionMatrix();
-    fitHome();
+    fitHome(); fitWhole();
+    gCtl.maxDistance = Math.max(460, WHOLE.pos.distanceTo(WHOLE.target) * 1.25);
     if (atHome && !fly) { gCam.position.copy(HOME.pos); gCtl.target.copy(HOME.target); gCtl.update(); }
+    else if (atWhole && !fly) { gCam.position.copy(WHOLE.pos); gCtl.target.copy(WHOLE.target); gCtl.update(); }
     gDirty = true;
   }
   new ResizeObserver(resizeGarden).observe(gardenEl);
@@ -350,17 +408,65 @@ async function start(saved) {
     if (move) {
       const k = kitOf(id), to = toW(k.pl.cen, 0.9), off = gCam.position.clone().sub(gCtl.target);
       off.setLength(Math.max(16, Math.min(off.length(), 30)));
-      atHome = false;
+      atHome = false; atWhole = false;
       if (still) { gCtl.target.copy(to); gCam.position.copy(to).add(off); gCtl.update(); }
       else fly = { t0: performance.now(), a: gCtl.target.clone(), b: to, pa: gCam.position.clone(), pb: to.clone().add(off) };
     }
     gDirty = true;
   }
-  $('#home').addEventListener('click', () => {
-    atHome = true;
-    if (still) { gCtl.target.copy(HOME.target); gCam.position.copy(HOME.pos); gCtl.update(); gDirty = true; }
-    else fly = { t0: performance.now(), a: gCtl.target.clone(), b: HOME.target.clone(), pa: gCam.position.clone(), pb: HOME.pos.clone() };
-  });
+  function goView(V) {
+    atHome = V === HOME; atWhole = V === WHOLE;
+    if (still) { gCtl.target.copy(V.target); gCam.position.copy(V.pos); gCtl.update(); gDirty = true; }
+    else fly = { t0: performance.now(), a: gCtl.target.clone(), b: V.target.clone(), pa: gCam.position.clone(), pb: V.pos.clone() };
+  }
+  $('#home').addEventListener('click', () => goView(HOME));
+  $('#whole').addEventListener('click', () => goView(WHOLE));
+
+  // ---------------- a planter that is not one of the four: its number and its figures from the drawing ----------------
+  const pcard = $('#pcard');
+  let pcardId = null, pcardEntry = 0;
+  function fillCard() {
+    const pl = DATA.planters.find((p) => p.id === pcardId); if (!pl) return;
+    pcard.textContent = '';
+    const x = el('button', 'pc-x', '×'); x.type = 'button'; x.setAttribute('aria-label', t('pcClose')); x.addEventListener('click', () => closeCard());
+    const h = el('h3', '', t('pcT', { id: pl.id })); pcard.setAttribute('aria-label', t('pcT', { id: pl.id }));
+    const dl = el('dl');
+    // the number in its own run, the unit after it in the page's direction
+    const row = (k, v, unit) => { const d = el('div'), dd = el('dd'); dd.append(el('span', 'num', v)); if (unit) dd.append(' ', t(unit)); d.append(el('dt', '', t(k)), dd); dl.append(d); };
+    row('pcSoil', fmt(pl.soilA, pl.soilA < 10 ? 1 : 0), 'm2');
+    row('pcWall', fmt(pl.perim, 0), 'mU');
+    row('pcTrees', fmt(uniqueTrees(pl).length));
+    row('pcBask', fmt(pl.nbask || 0));
+    pcard.append(x, h, dl, el('p', 'pc-src', t('pcSrc')));
+  }
+  function showCard(id, move) {
+    if (!DATA.planters.some((p) => p.id === id)) return;
+    if (tour) tour.close();
+    pcardId = id; fillCard();
+    const fresh = pcard.hidden; pcard.hidden = false;
+    if (fresh) pcardEntry = opened(() => closeCard(true));
+    garden.markOther(id); gDirty = true;
+    const it = move && garden.whole && garden.whole.items.find((i) => i.id === id);
+    if (it) {
+      // from afar: fly in from the same side, about 35 degrees up, near enough to see it built in full
+      const D = Math.max(26, it.r * 2.6), off = gCam.position.clone().sub(gCtl.target);
+      if (gCam.position.distanceTo(it.c) > D * 1.3) {
+        off.y = 0; if (off.lengthSq() < 1e-6) off.set(0, 0, 1);
+        off.setLength(D * Math.cos(0.6)); off.y = D * Math.sin(0.6);
+        const to = it.c.clone(); to.y = 0.9;
+        atHome = false; atWhole = false;
+        if (still) { gCtl.target.copy(to); gCam.position.copy(to).add(off); gCtl.update(); }
+        else fly = { t0: performance.now(), a: gCtl.target.clone(), b: to, pa: gCam.position.clone(), pb: to.clone().add(off) };
+      }
+    }
+  }
+  function closeCard(fromBack) {
+    if (pcard.hidden) return;
+    if (fromBack !== true && pcardEntry) closed(pcardEntry);
+    pcardEntry = 0; pcard.hidden = true; pcardId = null; garden.markOther(null); gDirty = true;
+  }
+  pcard.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCard(); });
+  onLang(() => { if (pcardId) fillCard(); });
 
   // ---------------- numbered points on P01: a star from afar, five numbers near its front wall ----------------
   const tourKit = kitOf(TOUR_PLANTER), mobileQ = window.matchMedia('(max-aspect-ratio: 1/1), (max-width: 760px), (max-height: 520px)');
@@ -370,13 +476,13 @@ async function start(saved) {
     if (!tp) return;
     const tg = tp.mid.clone(); tg.y = 0.7;
     const pos = tg.clone().addScaledVector(tp.normal, 7.2).addScaledVector(tp.tangent, 1.4); pos.y = 3.2;
-    atHome = false;
+    atHome = false; atWhole = false;
     if (still) { gCtl.target.copy(tg); gCam.position.copy(pos); gCtl.update(); gDirty = true; }
     else fly = { t0: performance.now(), a: gCtl.target.clone(), b: tg, pa: gCam.position.clone(), pb: pos };
   }
   const tour = tp ? makeTour({
     box: $('#hots'), card: $('#hcard'),
-    onOpen: () => { if (!nearWall()) flyToWall(); gDirty = true; },
+    onOpen: () => { closeCard(); if (!nearWall()) flyToWall(); gDirty = true; },
     onAct: (m) => {
       if (mobileQ.matches) tour.close();
       if (m.act === 'water') { goTo('s-water', true); begin(performance.now()); }
@@ -391,7 +497,7 @@ async function start(saved) {
   const hit = (cx, cy) => { const r = gCanvas.getBoundingClientRect(); ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, gCam); const h = ray.intersectObjects(garden.pick, false); return h.length ? h[0].object.userData.id : null; };
   let down = null, lastHover = 0;
   gCanvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button }; });
-  gCanvas.addEventListener('pointerup', (e) => { if (!down) return; const m = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t, b = down.b; down = null; if (b === 0 && m < 8 && dt < 700) { const id = hit(e.clientX, e.clientY); if (id) select(id, false); } });
+  gCanvas.addEventListener('pointerup', (e) => { if (!down) return; const m = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t, b = down.b; down = null; if (b === 0 && m < 8 && dt < 700) { const id = hit(e.clientX, e.clientY); if (id && FEATURED.includes(id)) { closeCard(); select(id, false); } else if (id) showCard(id, true); else closeCard(); } });
   gCanvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.buttons) return; const now = performance.now(); if (now - lastHover < 60) return; lastHover = now; gCanvas.style.cursor = hit(e.clientX, e.clientY) ? 'pointer' : 'grab'; });
 
   const v3 = new THREE.Vector3();
@@ -406,16 +512,41 @@ async function start(saved) {
     node.style.transform = `translate(${x}px, ${(-v3.y * 0.5 + 0.5) * box.clientHeight}px) translate(-50%, -50%)`;
   };
   const tagAt = {}; for (const k of kits) tagAt[k.id] = toW(k.pl.rep, WALL_H + 2.6);
+  // the four names: kept whole inside the picture, moved apart up and down when they would cover one another,
+  // and moved up off the star
+  function placeTags(star) {
+    const W = gardenEl.clientWidth, H = gardenEl.clientHeight, L = [];
+    for (const k of kits) {
+      const n = tags[k.id]; v3.copy(tagAt[k.id]).project(gCam);
+      const ok = v3.z < 1 && v3.z > -1 && Math.abs(v3.x) < 1.05 && Math.abs(v3.y) < 1.05;
+      n.style.display = ok ? '' : 'none'; if (!ok) continue;
+      const w = n.offsetWidth, h = n.offsetHeight, half = w / 2 + 8;
+      L.push({ n, w, h, x: Math.min(Math.max((v3.x * 0.5 + 0.5) * W, half), W - half), y: (-v3.y * 0.5 + 0.5) * H });
+    }
+    for (let it = 0; it < 12; it++) {
+      let moved = false;
+      for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
+        const a = L[i], b = L[j], ox = (a.w + b.w) / 2 + 4 - Math.abs(a.x - b.x), oy = (a.h + b.h) / 2 + 3 - Math.abs(a.y - b.y);
+        if (ox <= 0 || oy <= 0) continue;
+        const s = a.y <= b.y ? -1 : 1; a.y += s * oy / 2; b.y -= s * oy / 2; moved = true;
+      }
+      if (star) for (const a of L) { const ox = (a.w + star.w) / 2 + 4 - Math.abs(a.x - star.x), oy = (a.h + star.h) / 2 + 3 - Math.abs(a.y - star.y); if (ox > 0 && oy > 0) { a.y = star.y - (a.h + star.h) / 2 - 3; moved = true; } }
+      if (!moved) break;
+    }
+    for (const l of L) l.n.style.transform = `translate(${l.x}px, ${l.y}px) translate(-50%, -50%)`;
+  }
   function drawGarden() {
     if (!gR) return;
     gR.render(garden.scene, gCam);
-    for (const k of kits) place(tags[k.id], tagAt[k.id], gCam, gardenEl, true, true);
+    let star = null;
     if (tour) {
       const near = nearWall(), front = v3.copy(gCam.position).sub(tp.mid).dot(tp.normal) > 0;
-      place(tour.star, tp.star, gCam, gardenEl, !near, true);
+      place(tour.star, tp.star, gCam, gardenEl, !near && gCam.position.distanceTo(tp.mid) < 150, true);
+      if (tour.star.style.display !== 'none') { const r = tour.star.getBoundingClientRect(), g = gardenEl.getBoundingClientRect(); star = { x: r.left - g.left + r.width / 2, y: r.top - g.top + r.height / 2, w: r.width, h: r.height }; }
       for (const P of POINTS) place(tour.btns[P.key], tp.pos[P.key], gCam, gardenEl, near && (front || P.key === 'top'));
       hintEl.textContent = t(near ? 'hintNear' : 'hint');
     }
+    placeTags(star);
   }
   // The three heights sit in a column beside the dimension line, on its outer side. The numbers start on
   // their layers and are pushed apart, and clear of the heights, so none covers another; a number that had
@@ -491,6 +622,13 @@ async function start(saved) {
     if (document.hidden) return;
     if (fly) { const u = Math.min(1, (now - fly.t0) / 800), k = ease(u); gCtl.target.lerpVectors(fly.a, fly.b, k); gCam.position.lerpVectors(fly.pa, fly.pb, k); gDirty = true; if (u >= 1) fly = null; }
     gCtl.update();
+    // the planters near the camera are built in full while the view rests, one at a time
+    if (garden.whole && (gDirty || lodPending)) {
+      const calm = !dragging && !fly && now - lastMove > 160 && now > lodHold;
+      const r = garden.whole.update(gCam.position, calm);
+      lodPending = r.pending;
+      if (r.changed) { gDirty = true; garden.lights.sun.shadow.needsUpdate = true; lodHold = performance.now() + 60; }
+    }
     tick(hook.clock ?? now);
     for (const V of VIEWS) stepView(V, dt);
     if (gDirty) { gDirty = false; drawGarden(); }
@@ -512,12 +650,14 @@ async function start(saved) {
   onLang(relabel);
   labelChoices();
 
-  resizeGarden(); sizeAll();
+  resizeGarden(); sizeAll(); viewChanged();
   select(state.sel, false);
   if (gR) { drawGarden(); for (const V of VIEWS) { if (V.pw) { renderView(V); V.dirty = false; } } placeKeys(); loader.hidden = true; }
   requestAnimationFrame(frame);
+  // the other planters arrive a moment after the first picture
+  if (gR) setTimeout(() => garden.buildRest().then(() => { lodPending = true; gDirty = true; garden.lights.sun.shadow.needsUpdate = true; }, (e) => console.error('whole plan', e)), 0);
   // hooks for automated checks
-  Object.assign(hook, { state, sim, select, begin, stopNow, tick, rest, finish, pickLayer, tour, tp, flyToWall, views: { cut: VC, water: VW }, gCam, gCtl, detail, garden, kits, setDirty: () => { gDirty = true; for (const V of VIEWS) V.dirty = true; }, draw: () => { drawGarden(); for (const V of VIEWS) renderView(V); placeKeys(); } });
+  Object.assign(hook, { state, sim, select, begin, stopNow, tick, rest, finish, pickLayer, tour, tp, flyToWall, views: { cut: VC, water: VW }, gCam, gCtl, detail, garden, kits, HOME, WHOLE, goView, showCard, closeCard, viewChanged, hit, setDirty: () => { gDirty = true; for (const V of VIEWS) V.dirty = true; }, draw: () => { drawGarden(); for (const V of VIEWS) renderView(V); placeKeys(); } });
   window.__app = hook;
 }
 

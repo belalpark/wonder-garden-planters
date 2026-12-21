@@ -108,7 +108,7 @@ function capJoints(pl) {
 }
 
 // soft dark band on the ground at the foot of the wall
-function contactGeom(pl, width = 0.45) {
+export function contactGeom(pl, width = 0.45) {
   const inner = offsetRing(pl.outer, -0.02), outer = offsetRing(pl.outer, width), n = inner.length;
   const pos = [], uv = [], idx = [];
   for (let i = 0; i < n; i++) { pos.push(wx(inner[i][0]), 0.006, wz(inner[i][1]), wx(outer[i][0]), 0.006, wz(outer[i][1])); uv.push(0, 0, 1, 0); }

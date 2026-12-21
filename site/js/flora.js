@@ -119,6 +119,11 @@ export const PALETTES = {
   P03: { low: [C(['#f7f4ee', '#fbf8f0']), C(['#ff5f9e', '#f0468a'])], mid: ['salviaB', 'marigoldY', 'marigoldO'], rose: [C(['#f6efe4', '#fff9ee']), C(['#f2b53a', '#f7c95a']), C(['#e8502f', '#f06a3c'])], ring: [C(['#7a3fb8', '#9a5fd4']), C(['#f7f4ee'])] },
   P06: { low: [C(['#ff6f5e', '#f58a6a']), C(['#f7f4ee'])], mid: ['marigoldO', 'daisy'], rose: [C(['#e5484d', '#f0625a']), C(['#f6efe4']), C(['#f06a9a'])], ring: [C(['#f7f4ee'])] },
 };
+// The planters beyond the four take one of the four planting schemes, chosen by their number.
+const PAL_LIST = [PALETTES.P01, PALETTES.P02, PALETTES.P03, PALETTES.P06];
+export const paletteFor = (id) => PALETTES[id] || PAL_LIST[hashStr(id + 'pal') % PAL_LIST.length];
+// flower colour of each middle-band plant, for the painted far view of a planter
+export const MID_BLOOM = { marigoldO: C(['#f08a1c', '#f5a52a']), marigoldY: C(['#f5c21b', '#f9d648']), salviaB: C(['#4a3fb0']), salviaR: C(['#d2202f']), daisy: C(['#f7f4ee']) };
 const MID = {
   marigoldO: (q, c, rnd) => marigold(q, c, C(['#f08a1c', '#f5a52a', '#e87410']), rnd),
   marigoldY: (q, c, rnd) => marigold(q, c, C(['#f5c21b', '#f9d648']), rnd),
@@ -153,7 +158,7 @@ export function makeDesign(pl, field, trees, keepOut) {
 
 // Fill the planter. q: QuadBatch, mb: MeshBatch (matte solids).
 export function plantPlanter(pl, design, q, mb, skip) {
-  const rnd = mulberry32(hashStr(pl.id) ^ 0xabcdef), pal = PALETTES[pl.id] || PALETTES.P01, bb = bbox(pl.outer);
+  const rnd = mulberry32(hashStr(pl.id) ^ 0xabcdef), pal = paletteFor(pl.id), bb = bbox(pl.outer);
   const W = (x, y, dy = 0) => [wx(x), SOIL_TOP + dy, wz(y)];
   const pick = (list, g) => list[Math.min(list.length - 1, Math.floor(g * list.length * 0.999))];
   const scatter = (step, fn) => {

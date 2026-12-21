@@ -120,15 +120,19 @@
     </dl>
   </section>
   <section class="garden" id="s-map" data-t-aria="gardenAria" aria-label="مخطط الحديقة ثلاثي الأبعاد">
-    <canvas id="g" tabindex="0" data-t-aria="gCanvasAria" aria-label="مشهد ثلاثي الأبعاد لأحواض المدخل. اسحب للدوران وقرّب للتكبير، أو اختر الحوض من الأزرار فوق لوحة التفاصيل."></canvas>
+    <canvas id="g" tabindex="0" data-t-aria="gCanvasAria" aria-label="مشهد ثلاثي الأبعاد لمخطط الحديقة بأحواضه الـ42، وأحواض المدخل الأربعة بالتفصيل. اسحب للدوران وقرّب للتكبير، أو اختر الحوض من الأزرار فوق لوحة التفاصيل."></canvas>
     <div class="tags" id="tags"></div>
     <div class="tags hots" id="hots"></div>
     <div class="gtitle">
       <h2 data-t="gardenH">أحواض المدخل</h2>
       <p class="hint" id="hint" data-t="hint">اسحب للدوران، واضغط على حوض</p>
     </div>
-    <button class="viewbtn" id="home" type="button" data-t="home">المنظر العام</button>
+    <div class="viewbtns">
+      <button class="viewbtn" id="home" type="button" data-t="home">المنظر العام</button>
+      <button class="viewbtn" id="whole" type="button" data-t="whole">المخطط كاملاً</button>
+    </div>
     <aside class="hcard" id="hcard" role="dialog" hidden></aside>
+    <aside class="pcard" id="pcard" role="dialog" hidden></aside>
     <footer class="dash" id="dash" data-t-aria="dashAria" aria-label="إنجاز AITCO في المشروع">
       <div class="dash-row" id="dash-row">
         <p class="dash-t" data-t="dashT">إنجاز AITCO في المشروع</p>

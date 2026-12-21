@@ -1,13 +1,15 @@
-// The garden view: the four planters in full, everything else from the drawing as flat line work.
+// The garden view: the four planters in full; the other planters of the drawing in 3D through whole.js,
+// built in full when the camera comes close; rides, kiosks and other line work as paint on the asphalt.
 import * as THREE from 'three';
 import G from '../data/garden.js';
 import { SOIL_TOP, ORIGIN, WALL_H, SUN, wx, wz, offsetRing, lin } from './const.js';
-import { planterField, makeNoise, bbox, pointInPoly } from './geo.js';
+import { planterField, makeNoise, bbox, pointInPoly, distToRing } from './geo.js';
 import { MeshBatch, QuadBatch } from './batch.js';
 import { buildPlanterGeometry, planterMeshes, maskTexture, hullGeom } from './planter.js';
 import { makeDesign, plantPlanter } from './flora.js';
 import { addTree } from './tree.js';
 import { addSupport, bigBasket, addBench, addPole } from './props.js';
+import { buildWhole } from './whole.js';
 
 export const DATA = G;
 export const FEATURED = G.featured;
@@ -174,7 +176,17 @@ export function makeLights(extent = 30, mapSize = 4096) {
   sun.shadow.mapSize.set(mapSize, mapSize); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.2;
   sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;
   const hemi = new THREE.HemisphereLight(0xcfe0f5, 0x8f8a80, 0.55);
-  return { sun, hemi };
+  // the shadow box follows the view: centred on (cx, cz), E metres each way; at E = extent it is the box above
+  const follow = (cx, cz, E) => {
+    const s = Math.max(1, E / extent);
+    sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld();
+    sun.position.copy(SUN).multiplyScalar(140 * s).add(sun.target.position);
+    c.left = -E; c.right = E; c.top = E; c.bottom = -E; c.near = 20 * s; c.far = 320 * s; c.updateProjectionMatrix();
+    sun.shadow.normalBias = 0.03 * s;
+    sun.shadow.needsUpdate = true;
+  };
+  follow(0, 0, extent);
+  return { sun, hemi, follow };
 }
 
 // Ground with broad tone variation so the tiling does not show.
@@ -192,28 +204,21 @@ function ground(M) {
   return m;
 }
 
-// Everything in the drawing that is not one of the four planters, as paint on the asphalt.
-function planUnderlay(kits) {
-  const thin = new Ribbons(), bold = new Ribbons(), grp = new THREE.Group();
-  // a line that only traces the foot of one of the four planters would read as a painted kerb
-  const hugs = (pts) => kits.some((k) => { let n = 0; for (const p of pts) if (Math.abs(k.field.sample(p[0], p[1])) < 0.7 && p[0] > k.field.x0 && p[1] > k.field.y0 && p[0] < k.field.x0 + k.field.size[0] && p[1] < k.field.y0 + k.field.size[1]) n++; return n > pts.length * 0.6; });
+// Rides, games, kiosks and the other line work of the drawing, as paint on the asphalt.
+function planUnderlay() {
+  const thin = new Ribbons(), grp = new THREE.Group();
+  // a line that only traces the foot of a planter would read as a painted kerb
+  const rings = G.planters.map((p) => ({ o: p.outer, b: bbox(p.outer) }));
+  const nearRing = (q) => rings.some((r) => q[0] > r.b[0] - 1 && q[0] < r.b[2] + 1 && q[1] > r.b[1] - 1 && q[1] < r.b[3] + 1 && distToRing(q[0], q[1], r.o) < 0.7);
+  const hugs = (pts) => { let n = 0; for (const q of pts) if (nearRing(q)) n++; return n > pts.length * 0.6; };
   for (const r of G.rides) for (const pl of r.pls) thin.line(pl, false, 0.05, 0.012);
   for (const l of G.lines) if (!hugs(l.pts)) thin.line(l.pts, !!l.closed, 0.07, 0.012);
   for (const g of G.games) thin.line(g.fp, true, 0.07, 0.012);
   for (const k of G.kiosks) thin.line(k.fp, true, 0.07, 0.012);
-  const fills = [];
-  for (const p of G.planters) {
-    if (FEATURED.includes(p.id)) continue;
-    bold.line(p.outer, true, 0.11, 0.014);
-    for (const r of p.inners) { thin.line(r, true, 0.045, 0.013); fills.push(flatShape(r, 0.01)); }
-  }
   const paint = (op, c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0, transparent: true, opacity: op, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: THREE.DoubleSide });
-  const a = new THREE.Mesh(thin.build(), paint(0.3, 0xf2f4f1)), b = new THREE.Mesh(bold.build(), paint(0.5, 0xf2f4f1));
-  a.receiveShadow = b.receiveShadow = true; grp.add(a, b);
-  const fm = paint(0.16, 0x9fc48a);
-  for (const f of fills) { const m = new THREE.Mesh(f, fm); m.receiveShadow = true; grp.add(m); }
-  const hm = paint(0.045, 0xffffff);
-  for (const f of G.fills) { if (f.pts.length < 3) continue; const m = new THREE.Mesh(flatShape(f.pts, 0.008), hm); m.receiveShadow = true; grp.add(m); }
+  const a = new THREE.Mesh(thin.build(), paint(0.3, 0xf2f4f1)); a.receiveShadow = true; grp.add(a);
+  const shapes = G.fills.filter((f) => f.pts.length >= 3).map((f) => { const sh = new THREE.Shape(); f.pts.forEach((p, i) => { const x = p[0] - ORIGIN[0], y = p[1] - ORIGIN[1]; if (i) sh.lineTo(x, y); else sh.moveTo(x, y); }); return sh; });
+  if (shapes.length) { const g = new THREE.ShapeGeometry(shapes); g.rotateX(-Math.PI / 2); g.translate(0, 0.008, 0); const m = new THREE.Mesh(g, paint(0.045, 0xffffff)); m.receiveShadow = true; grp.add(m); }
   return grp;
 }
 
@@ -234,7 +239,7 @@ function paintShapes() {
 export function buildGarden(kits, M, opts = {}) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(HORIZON, 45, 210);
-  scene.add(makeSky(), ground(M), paintShapes(), planUnderlay(kits));
+  scene.add(makeSky(), ground(M), paintShapes(), planUnderlay());
   const lights = makeLights(31, opts.shadow || 4096); scene.add(lights.sun, lights.sun.target, lights.hemi);
 
   const pick = [], items = {};
@@ -265,11 +270,28 @@ export function buildGarden(kits, M, opts = {}) {
   const bk = bigBasket(M); bk.position.set(wx(BASKET.p[0]), SOIL_TOP - 0.03, wz(BASKET.p[1])); bk.scale.setScalar(0.92); scene.add(bk);
   { const s = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), new THREE.MeshBasicMaterial()); s.position.set(bk.position.x, 2.2, bk.position.z); s.updateMatrixWorld(); s.userData.id = BASKET.planter; pick.push(s); }
 
-  // context: benches from the drawing
-  const c0 = [ORIGIN[0], ORIGIN[1]];
+  // the benches of the drawing
   const bb = new MeshBatch();
-  for (const b of G.benches) if (near(b.p, c0, 70)) addBench(b, bb);
+  for (const b of G.benches) addBench(b, bb);
   if (!bb.empty()) scene.add(shadowed(new THREE.Mesh(bb.build(), M.matte)));
   scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
-  return { scene, lights, pick, items };
+  // a ring on the ground around a planter that is not one of the four, while its card is open
+  const others = {}, otherMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, toneMapped: false });
+  function markOther(id) {
+    for (const k of Object.keys(others)) others[k].visible = k === id;
+    if (!id || others[id] || items[id]) return;
+    const pl = G.planters.find((p) => p.id === id); if (!pl) return;
+    const rb = new Ribbons(); rb.line(offsetRing(pl.outer, 0.34), true, 0.13, 0.02);
+    const m = new THREE.Mesh(rb.build(), otherMat); scene.add(m); others[id] = m;
+  }
+  const garden = { scene, lights, pick, items, whole: null, markOther, ready: null };
+  // The other 38 planters, their trees, posts and poles: built when asked (after the first picture), a few at a
+  // time, so the page opens as fast as it did with the four alone. Resolves when they are in the scene.
+  garden.buildRest = () => garden.ready || (garden.ready = (async () => {
+    const whole = await buildWhole({ M, makeKit, kitMaterials, buildSupports, small: !!opts.small, contactRamp: contactRamp() });
+    whole.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
+    scene.add(whole.group); pick.push(...whole.pick); garden.whole = whole;
+    return whole;
+  })());
+  return garden;
 }
