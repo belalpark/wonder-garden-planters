@@ -501,11 +501,13 @@ async function start(saved) {
 
   // picking in the garden (left button only: the middle button moves the map)
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  // a number moved off its planter (crowded) still answers for its planter
+  const numAt = (cx, cy) => { for (const q of nums) { if (!q.shown) continue; const r = q.n.getBoundingClientRect(); if (cx >= r.left - 3 && cx <= r.right + 3 && cy >= r.top - 3 && cy <= r.bottom + 3) return q.id; } return null; };
   const hit = (cx, cy) => { const r = gCanvas.getBoundingClientRect(); ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1); ray.setFromCamera(ndc, gCam); const h = ray.intersectObjects(garden.pick, false); return h.length ? h[0].object.userData.id : null; };
   let down = null, lastHover = 0;
   gCanvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button }; });
-  gCanvas.addEventListener('pointerup', (e) => { if (!down) return; const m = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t, b = down.b; down = null; if (b === 0 && m < 8 && dt < 700) { const id = hit(e.clientX, e.clientY); if (id && FEATURED.includes(id)) { closeCard(); select(id, false); } else if (id) showCard(id, true); else closeCard(); } });
-  gCanvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.buttons) return; const now = performance.now(); if (now - lastHover < 60) return; lastHover = now; gCanvas.style.cursor = hit(e.clientX, e.clientY) ? 'pointer' : 'grab'; });
+  gCanvas.addEventListener('pointerup', (e) => { if (!down) return; const m = Math.hypot(e.clientX - down.x, e.clientY - down.y), dt = performance.now() - down.t, b = down.b; down = null; if (b === 0 && m < 8 && dt < 700) { const id = numAt(e.clientX, e.clientY) || hit(e.clientX, e.clientY); if (id && FEATURED.includes(id)) { closeCard(); select(id, false); } else if (id) showCard(id, true); else closeCard(); } });
+  gCanvas.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.buttons) return; const now = performance.now(); if (now - lastHover < 60) return; lastHover = now; gCanvas.style.cursor = numAt(e.clientX, e.clientY) || hit(e.clientX, e.clientY) ? 'pointer' : 'grab'; });
 
   const v3 = new THREE.Vector3();
   // keepIn: a label (a planter's name, the star) slides along the edge to stay whole inside the picture
@@ -705,7 +707,7 @@ async function start(saved) {
   // the other planters arrive a moment after the first picture
   if (gR) setTimeout(() => garden.buildRest().then(() => { lodPending = true; gDirty = true; garden.lights.sun.shadow.needsUpdate = true; }, (e) => console.error('whole plan', e)), 0);
   // hooks for automated checks
-  Object.assign(hook, { state, sim, select, begin, stopNow, tick, rest, finish, pickLayer, tour, tp, flyToWall, views: { cut: VC, water: VW }, gCam, gCtl, detail, garden, kits, HOME, WHOLE, goView, showCard, closeCard, viewChanged, hit, setDirty: () => { gDirty = true; for (const V of VIEWS) V.dirty = true; }, draw: () => { drawGarden(); for (const V of VIEWS) renderView(V); placeKeys(); } });
+  Object.assign(hook, { state, sim, select, begin, stopNow, tick, rest, finish, pickLayer, tour, tp, flyToWall, views: { cut: VC, water: VW }, gCam, gCtl, detail, garden, kits, HOME, WHOLE, goView, showCard, closeCard, viewChanged, hit, numAt, setDirty: () => { gDirty = true; for (const V of VIEWS) V.dirty = true; }, draw: () => { drawGarden(); for (const V of VIEWS) renderView(V); placeKeys(); } });
   window.__app = hook;
 }
 
