@@ -310,6 +310,13 @@ async function start(saved) {
   for (const k of kits) {
     const b = el('button', 'tagbtn', k.id); b.type = 'button'; b.addEventListener('click', () => select(k.id, true)); tagBox.append(b); tags[k.id] = b;
   }
+  // the number of every other planter over the garden, as on the drawing. It stands inside the planter's picking shape
+  // (1.4 m up, under its 1.6 m top), so a tap on the number reaches the planter under it.
+  const numBox = el('div', 'tags nums'); numBox.setAttribute('aria-hidden', 'true'); tagBox.before(numBox);
+  const nums = DATA.planters.filter((p) => !FEATURED.includes(p.id)).map((p) => {
+    const n = el('span', 'pnum', p.id); numBox.append(n);
+    return { id: p.id, n, at: toW(p.rep, WALL_H + 0.3), w: 0, h: 0, shown: false };
+  });
   const kitOf = (id) => kits.find((k) => k.id === id);
   const params = (id = state.sel) => ({ area: kitOf(id).pl.soilA, minutes: defaultDuration(), flow: DEFAULTS.flow, intake: DEFAULTS.intake, retention: DEFAULTS.retention });
   const wtag = $('#wtag');
@@ -534,6 +541,45 @@ async function start(saved) {
       if (!moved) break;
     }
     for (const l of L) l.n.style.transform = `translate(${l.x}px, ${l.y}px) translate(-50%, -50%)`;
+    return L;
+  }
+  // The other numbers: where two would cover each other the nearer one stays (the open card's first), and none covers
+  // the four names or the star. Zooming in brings the rest out.
+  function placeNums(taken) {
+    const W = gardenEl.clientWidth, H = gardenEl.clientHeight;
+    const show = (q, on) => { if (q.shown !== on) { q.shown = on; q.n.style.display = on ? 'block' : ''; } };
+    if (!garden.whole || !W) { for (const q of nums) show(q, false); return; }
+    if (!nums[0].w) {   // measured once, all together
+      for (const q of nums) q.n.style.display = 'block';
+      for (const q of nums) { q.w = q.n.offsetWidth; q.h = q.n.offsetHeight; }
+      for (const q of nums) { q.n.style.display = ''; q.shown = false; }
+      if (!nums[0].w) return;
+    }
+    const cand = [];
+    for (const q of nums) {
+      v3.copy(q.at).project(gCam);
+      if (v3.z >= 1 || v3.z <= -1 || Math.abs(v3.x) > 1 || Math.abs(v3.y) > 1) { show(q, false); continue; }
+      cand.push({ q, x: (v3.x * 0.5 + 0.5) * W, y: (-v3.y * 0.5 + 0.5) * H, d: q.id === pcardId ? -1 : gCam.position.distanceToSquared(q.at) });
+    }
+    cand.sort((a, b) => a.d - b.d);
+    const box = taken.map((l) => [l.x - l.w / 2 - 3, l.y - l.h / 2 - 3, l.x + l.w / 2 + 3, l.y + l.h / 2 + 3]);
+    // seen from afar (the whole plan) the numbers are smaller, so more of them fit
+    const k = gCam.position.distanceTo(gCtl.target) > 140 ? 0.8 : 1;
+    // on its planter if there is room, else just above, below or beside it
+    const free = (x0, y0, x1, y1) => x0 >= 0 && y0 >= 0 && x1 <= W && y1 <= H && !box.some((b) => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]);
+    const spot = (c, f) => {
+      const { q } = c, hw = q.w * f / 2 + 2, hh = q.h * f / 2 + 2;
+      const d = [[0, 0], [0, -2 * hh], [0, 2 * hh], [-2 * hw, 0], [2 * hw, 0], [-2 * hw, -2 * hh], [2 * hw, -2 * hh], [-2 * hw, 2 * hh], [2 * hw, 2 * hh]].find(([dx, dy]) => free(c.x + dx - hw, c.y + dy - hh, c.x + dx + hw, c.y + dy + hh));
+      if (!d) return false;
+      const x = c.x + d[0], y = c.y + d[1];
+      box.push([x - hw, y - hh, x + hw, y + hh]);
+      q.n.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%)${f < 1 ? ` scale(${f})` : ''}`;
+      q.n.classList.toggle('on', q.id === pcardId);
+      return true;
+    };
+    const left = cand.filter((c) => !spot(c, k));
+    for (const c of left) show(c.q, spot(c, k * 0.8));   // a crowded number a size smaller rather than none
+    for (const c of cand) if (!left.includes(c)) show(c.q, true);
   }
   function drawGarden() {
     if (!gR) return;
@@ -546,7 +592,9 @@ async function start(saved) {
       for (const P of POINTS) place(tour.btns[P.key], tp.pos[P.key], gCam, gardenEl, near && (front || P.key === 'top'));
       hintEl.textContent = t(near ? 'hintNear' : 'hint');
     }
-    placeTags(star);
+    const taken = placeTags(star);
+    if (star) taken.push(star);
+    placeNums(taken);
   }
   // The three heights sit in a column beside the dimension line, on its outer side. The numbers start on
   // their layers and are pushed apart, and clear of the heights, so none covers another; a number that had

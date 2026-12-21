@@ -5,9 +5,9 @@ import { readState, saveState } from './store.js';
 
 const STR = {
   ar: {
-    docTitle: 'ملخص تشطيب الأحواض، وندر قاردن 2026',
+    docTitle: 'Softscape Works - Wonder Garden 2026 - Boulevard City',
     docDesc: 'صفحة تفاعلية ثلاثية الأبعاد لأحواض مدخل وندر قاردن 2026 في بوليفارد سيتي بالرياض: طبقات الحوض كما نُفذت مع صور من الموقع، ومشهد الري اليدوي، وتقارير عدم المطابقة المُقفلة، وإنجاز AITCO.',
-    hProj: 'المشروع', hName: 'وندر قاردن',
+    hProj: 'المشروع',
     gCC: 'العميل والاستشاري', gCS: 'المقاول ونطاق العمل', gPO: 'أمر الشراء والموقع',
     iClient: 'العميل', iClientV: 'صلة',
     iCons: 'الاستشاري المشرف', iConsV: 'دار الرياض',
@@ -89,9 +89,9 @@ const STR = {
     secAria: 'مقطع في الحوض يُبنى طبقة طبقة: أسفلت، ثم جدار البلوك وغطاؤه، ثم ماسورة التصريف، ثم المشمع، ثم الحصى والتربة والنباتات.',
   },
   en: {
-    docTitle: 'Planter finishing summary, Wonder Garden 2026',
+    docTitle: 'Softscape Works - Wonder Garden 2026 - Boulevard City',
     docDesc: 'Interactive 3D page for the entrance planters of Wonder Garden 2026 at Boulevard City, Riyadh: the planter layers as built with site photos, the manual irrigation scene, the closed non-conformance reports, and AITCO\'s delivery.',
-    hProj: 'Project', hName: 'Wonder Garden',
+    hProj: 'Project',
     gCC: 'Client and consultant', gCS: 'Contractor and scope', gPO: 'PO and location',
     iClient: 'Client', iClientV: 'Sela',
     iCons: 'Supervision consultant', iConsV: 'Dar Al Riyadh',
