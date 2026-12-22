@@ -3,14 +3,18 @@
 //   maple ("Maple Tree (S)" in the as-built legend), tools/red_tree: the red tree, about 4.6 m above the
 //     planter soil, crown about 3 m across, plumes of small red florets (atlas cell CELL.maple);
 //   ginkgo (the as-built's 6-8 m class), tools/yellow_tree: the yellow tree, about 8 m above the soil, a clear
-//     grey trunk to about 3.3 m, crown about 4.5 m across, sprays of golden fan leaves (CELL.ginkgo).
+//     grey trunk to about 3.3 m, crown about 4.5 m across, sprays of golden fan leaves (CELL.ginkgo);
+//   cassia (taken to be the as-built's "Cassia Flowering Tree (L)"), tools/cassia_tree: the orange-trunk tree, about
+//     10.3 m above the soil, a smooth salmon trunk forking at about 4 m into four upright stems, clumps of small
+//     grey-green leaflets (CELL.cassia) and a few yellow flower clusters at shoot tips (CELL.tiny).
 // Three variants of each, every tree turned and sometimes mirrored, so neighbouring trees differ.
 import * as THREE from 'three';
-import { SOIL_TOP, wx, wz } from './const.js';
+import { SOIL_TOP, wx, wz, lin } from './const.js';
 import { CELL } from './tex.js';
 import { mulberry32 } from './geo.js';
 import RT from '../data/red_tree.js';
 import YT from '../data/yellow_tree.js';
+import CT from '../data/cassia_tree.js';
 
 const KINDS = {
   // pale grey-brown bark (photos: shade #5b4335, sun #937360-#dbba9e)
@@ -19,6 +23,12 @@ const KINDS = {
   // afar: no twigs, every second spray card a third larger (20 trees, each about 8 m tall); thin branches
   // with three sides, hidden by the leaves anyway
   ginkgo: { data: YT, bark: new THREE.Color('#8e8276'), cell: CELL.ginkgo, c0: 1.05, c1: 1.32, liteR: 1e9, liteEvery: 2, liteGrow: 1.35, thin: 3 },
+  // smooth salmon-orange bark (photo: lit side up to #ceb094, #734e3a on average at 3.5-4 m); clumps of grey-green
+  // leaflets (CELL.cassia), every second card at 0.85 of its size near and afar, so the leaflets keep their 3-4 cm
+  // and sky shows between the clumps as in the photo; yellow flower clusters, two small crossed cards each
+  // (17 trees, each about 10 m tall; only the one in P01 is ever drawn near)
+  cassia: { data: CT, bark: new THREE.Color('#b27458'), cell: CELL.cassia, c0: 1.4, c1: 1.55, liteR: 1e9, liteEvery: 2, liteGrow: 0.85, fullEvery: 2, fullGrow: 0.85, thin: 3,
+            flowerCell: CELL.tiny, flower0: lin('#dfa51b'), flower1: lin('#f6cf45'), flowerSize: 0.07 },
 };
 const woodCache = new Map();
 
@@ -97,7 +107,8 @@ export function addShowTree(t, idx, B, opts = {}) {
   const pt = (x, y, z) => { x *= mir * k; y *= k; z *= k; return [base.x + x * cy + z * sy, base.y + y, base.z - x * sy + z * cy]; };
   const vec = (x, y, z) => { x *= mir; const X = x * cy + z * sy, Z = -x * sy + z * cy, l = Math.hypot(X, y, Z) || 1; return [X / l, y / l, Z / l]; };
   const C = V.cards, L = B.leaves;
-  for (let i = 0, step = opts.lite ? 14 * K.liteEvery : 14; i < C.length; i += step) {
+  const grow = opts.lite ? K.liteGrow : K.fullGrow || 1;
+  for (let i = 0, step = 14 * (opts.lite ? K.liteEvery : K.fullEvery || 1); i < C.length; i += step) {
     const c = [C[i] / 100, C[i + 1] / 100, C[i + 2] / 100];
     const n = [C[i + 3] / 100, C[i + 4] / 100, C[i + 5] / 100], u = [C[i + 6] / 100, C[i + 7] / 100, C[i + 8] / 100];
     const h = C[i + 9] / 100, sn = vec(C[i + 10] / 100, C[i + 11] / 100, C[i + 12] / 100), tint = C[i + 13] / 100;
@@ -110,8 +121,19 @@ export function addShowTree(t, idx, B, opts = {}) {
       const corner = (a, b) => pt(mx + sx * a * hh + u[0] * b * hh, my + sy2 * a * hh + u[1] * b * hh, mz + sz * a * hh + u[2] * b * hh);
       L.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), sn, K.cell, c0, c1);
     };
-    quad(n, opts.lite ? h * K.liteGrow : h, false);
-    if (!opts.lite) quad([u[1] * n[2] - u[2] * n[1], u[2] * n[0] - u[0] * n[2], u[0] * n[1] - u[1] * n[0]], h * 0.92, true);
+    quad(n, h * grow, false);
+    if (!opts.lite) quad([u[1] * n[2] - u[2] * n[1], u[2] * n[0] - u[0] * n[2], u[0] * n[1] - u[1] * n[0]], h * grow * 0.92, true);
+  }
+  if (K.flowerCell !== undefined && V.fl && !opts.lite) {        // flower clusters: two crossed cards, facing out from the trunk
+    const h = K.flowerSize;
+    for (let i = 0; i < V.fl.length; i += 3) {
+      const x = V.fl[i] / 100, y = V.fl[i + 1] / 100, z = V.fl[i + 2] / 100, l = Math.hypot(x, z) || 1, ox = x / l, oz = z / l;
+      const sn = vec(ox, 0.6, oz);
+      for (const [sx, sz] of [[-oz, ox], [ox, oz]]) {
+        const corner = (a, b) => pt(x + sx * a * h, y + b * h, z + sz * a * h);
+        L.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), sn, K.flowerCell, K.flower0, K.flower1);
+      }
+    }
   }
   const top = V.top * k, R = V.crown_radius * k;
   return { c: new THREE.Vector3(base.x, base.y + top * 0.55, base.z), r: Math.max(R * 0.85, top * 0.45), H: top, R };

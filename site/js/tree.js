@@ -21,7 +21,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // B: {wood: MeshBatch, birch: MeshBatch, leaves: QuadBatch}. Returns the crown sphere for picking.
 export function addTree(t, idx, B, opts) {
-  if (SHOW_TREES.includes(t.type)) return addShowTree(t, idx, B, opts);   // the red and yellow show trees: Blender models, see redtree.js
+  if (SHOW_TREES.includes(t.type)) return addShowTree(t, idx, B, opts);   // the red, yellow and orange-trunk show trees: Blender models, see redtree.js
   const sp = SPEC[t.type] || SPEC.ficus_s, rnd = mulberry32(7919 * (idx + 3));
   const base = V(wx(t.p[0]), SOIL_TOP - 0.04, wz(t.p[1]));
   const H = sp.H[0] + rnd() * (sp.H[1] - sp.H[0]);

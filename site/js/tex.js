@@ -288,7 +288,7 @@ export function streaks() {
 
 /* ---------- flora atlas: 4 x 4 cells, light-valued so vertex colours tint them ---------- */
 // maple: the red show tree's florets (its legend name is Maple Tree (S))
-export const CELL = { vine: 0, leaf: 1, rose: 2, roseSide: 3, petunia: 4, pompon: 5, daisy: 6, grass: 7, maple: 8, ginkgo: 9, twig: 10, trail: 11, spike: 12, tiny: 13, frond: 14, blob: 15 };
+export const CELL = { vine: 0, leaf: 1, rose: 2, roseSide: 3, petunia: 4, pompon: 5, daisy: 6, grass: 7, maple: 8, ginkgo: 9, twig: 10, trail: 11, spike: 12, tiny: 13, cassia: 14, blob: 15 };
 
 export function floraAtlas() {
   const C = 256, S = C * 4, cv = canvas(S, S), g = cv.getContext('2d');
@@ -469,10 +469,59 @@ export function floraAtlas() {
   cell(CELL.tiny, () => {
     for (let i = 0; i < 26; i++) at(26 + rnd() * 204, 26 + rnd() * 204, rnd() * 6.3, () => { const tone = 0.78 + rnd() * 0.22; for (let k = 0; k < 4; k++) { g.save(); g.rotate(k * 1.5708); g.fillStyle = shade('#ffffff', tone); g.beginPath(); g.ellipse(0, -10, 7.5, 10.5, 0, 0, 6.3); g.fill(); g.restore(); } g.fillStyle = shade('#ffffff', 0.5); g.beginPath(); g.arc(0, 0, 3.4, 0, 6.3); g.fill(); });
   });
-  // 14 frond: long narrow leaves from the bottom centre
-  cell(CELL.frond, () => {
-    for (let i = 0; i < 13; i++) { const a = -1.2 + (i / 12) * 2.4; at(128, 250, a, () => leaf(190 + rnd() * 50, 11, 0.66 + rnd() * 0.34)); }
+  // 14 the cassia show tree: a clump of pinnate leaves on a shoot entering at the bottom centre, six in shade behind
+  // it, eight on alternate sides in front and one at the tip, each a stalk with 5-8 pairs of small oval leaflets
+  // (site photos of 20 Dec 2026: leaflets 3-4.5 cm, a dull olive grey-green). A clump, not a single spray, so it
+  // still shows from afar: thin sprays thinned to a dust of dots there. Drawn in the leaves' own colours, a little
+  // warmer than the photo because the page's sky light cools them, darker toward the back; its cards carry a
+  // near-white tint. Its own random sequence, so the cells after it keep their drawing. (This cell was a frond
+  // nothing used.)
+  cell(CELL.cassia, () => {
+    const rm = mulberry32(1414);
+    const PAL = ['#82886d', '#787e63', '#8c9178', '#6e7359', '#959985', '#7c816a', '#898f70', '#72775f'].map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+    const rgb = (c, k) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
+    const bend = (rm() - 0.5) * 30;
+    const axis = (t) => [128 + bend * 2 * t * (1 - t), 252 - 210 * t];
+    const stalks = [], blades = [];
+    const pinnate = (sx, sy, ang, L, np, depth) => {               // a leaf: a stalk with np pairs of oval leaflets
+      const ex = sx + Math.cos(ang) * L, ey = sy + Math.sin(ang) * L;
+      stalks.push([sx, sy, ex, ey, depth]);
+      for (let j = 0; j < np; j++) {
+        const f = (j + 0.55) / (np + 0.15), px = sx + (ex - sx) * f, py = sy + (ey - sy) * f;
+        for (const sg of [-1, 1]) {
+          const la = ang + sg * (0.9 + (rm() - 0.5) * 0.4), len = (20 + rm() * 7) * (1 - 0.15 * f), wid = len * (0.5 + rm() * 0.12);
+          const tx = px + Math.cos(la) * len, ty = py + Math.sin(la) * len;
+          if (Math.hypot(tx - 128, ty - 128) < 121) blades.push([px, py, la, len, wid, depth + rm() * 0.12, PAL[Math.floor(rm() * PAL.length)]]);
+        }
+      }
+    };
+    for (let k = 0; k < 6; k++) {                                     // behind: leaves fanning out from the shoot, in shade
+      const t = 0.2 + rm() * 0.6, [sx, sy] = axis(t);
+      pinnate(sx, sy, -Math.PI / 2 + (rm() - 0.5) * 2.8, (58 + rm() * 30) * (1.05 - 0.3 * t), 5 + Math.floor(rm() * 3), rm() * 0.3);
+    }
+    for (let k = 0; k < 8; k++) {                                     // in front: leaves on alternate sides of the shoot
+      const t = 0.08 + k * 0.105 + (rm() - 0.5) * 0.03, [sx, sy] = axis(t), side = k % 2 ? 1 : -1;
+      pinnate(sx, sy, -Math.PI / 2 + side * (0.5 + rm() * 0.45), (76 + rm() * 30) * (1.08 - 0.38 * t), 5 + Math.floor(rm() * 4), 0.45 + rm() * 0.5);
+    }
+    { const [sx, sy] = axis(0.94); pinnate(sx, sy, -Math.PI / 2 + (rm() - 0.5) * 0.4, 42, 3, 0.8); }
+    g.strokeStyle = '#5e5a44'; g.lineCap = 'round'; g.lineWidth = 2.4;
+    g.beginPath(); g.moveTo(...axis(0)); for (let t = 0.1; t <= 1.0; t += 0.1) g.lineTo(...axis(t)); g.stroke();
+    for (const [sx, sy, ex, ey, depth] of stalks) {
+      g.strokeStyle = rgb([92, 98, 72], 0.75 + 0.35 * depth); g.lineWidth = 1.3; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
+    }
+    blades.sort((p, q) => p[5] - q[5]);                                // back first
+    for (const [px, py, la, len, wid, depth, col] of blades) {
+      const k = 0.64 + 0.4 * depth;
+      g.save(); g.translate(px, py); g.rotate(la);
+      g.beginPath(); g.ellipse(len / 2, 0, len / 2, wid / 2, 0, 0, 6.3);
+      const gr = g.createLinearGradient(0, -wid / 2, 0, wid / 2);
+      gr.addColorStop(0, rgb(col, k * 1.1)); gr.addColorStop(0.5, rgb(col, k)); gr.addColorStop(1, rgb(col, k * 0.8));
+      g.fillStyle = gr; g.fill();
+      g.strokeStyle = rgb(col, k * 0.72); g.lineWidth = 0.7; g.beginPath(); g.moveTo(1, 0); g.lineTo(len * 0.92, 0); g.stroke();   // midrib
+      g.restore();
+    }
   });
+  for (let i = 0; i < 26; i++) rnd();   // what the old frond cell drew from the shared sequence
   // 15 blob: dense small leaves filling the card
   cell(CELL.blob, () => {
     for (let i = 0; i < 90; i++) at(22 + rnd() * 212, 22 + rnd() * 212, rnd() * 6.3, () => leaf(30 + rnd() * 14, 10 + rnd() * 4, 0.6 + rnd() * 0.4));
