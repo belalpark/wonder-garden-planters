@@ -10,7 +10,11 @@
 //   ficus_s and ficus_m (taken to be the as-built's two "Ficus" classes, 4-6 m and 6-8 m), tools/ficus_tree: the green
 //     tree of P12, about 6 m above the soil as photographed, a grey-brown twin trunk forking at about 3.3 m into
 //     upright limbs, some ending in bare pale cut sticks, clumps of small pointed glossy grey-green leaves
-//     (CELL.ficus); drawn at 0.92 (ficus_s, about 5.5 m) and 1.2 times (ficus_m, about 7.2 m) that size.
+//     (CELL.ficus); drawn at 0.92 (ficus_s, about 5.5 m) and 1.2 times (ficus_m, about 7.2 m) that size;
+//   birch ("White Birch Tree (S)" in the as-built legend), tools/birch_tree: the white birch, about 5 m above the
+//     soil (estimated: the drawing says 4-6 m), a white trunk clear to about 1.45 m, an oval crown about 2.3 m
+//     across of grey limbs and dark side shoots, clumps of small toothed leaves (CELL.ficus tinted fresh green);
+//     modelled from one night photo and the drawing, so its form is the least certain of these.
 // Three variants of each, every tree turned and sometimes mirrored, so neighbouring trees differ.
 import * as THREE from 'three';
 import { SOIL_TOP, wx, wz, lin } from './const.js';
@@ -20,6 +24,7 @@ import RT from '../data/red_tree.js';
 import YT from '../data/yellow_tree.js';
 import CT from '../data/cassia_tree.js';
 import FT from '../data/ficus_tree.js';
+import BT from '../data/birch_tree.js';
 
 const KINDS = {
   // pale grey-brown bark (photos: shade #5b4335, sun #937360-#dbba9e)
@@ -42,6 +47,12 @@ const KINDS = {
              liteR: 1e9, liteEvery: 2, liteGrow: 1.3, liteWood: 2, thin: 3 },
 };
 KINDS.ficus_m = { ...KINDS.ficus_s, sc: 1.2 };
+// White birch: its wood goes to the birch batch (the white bark map with dark lenticels), coloured per level: the
+// trunk near white, the limbs paler grey, the side shoots dark brown (assumed: Betula pendula). Leaf clumps: the
+// grey CELL.ficus tinted a fresh mid green (daylight assumed; the only photo is at night under floodlights).
+// Afar: trunk and limbs only, every second card a third larger (10 of the 18 trees).
+KINDS.birch = { data: BT, batch: 'birch', levels: [new THREE.Color(0.95, 0.95, 0.92), new THREE.Color(0.74, 0.71, 0.67), new THREE.Color(0.17, 0.12, 0.095)],
+                cell: CELL.ficus, col: lin('#9aca4f'), c0: 0.9, c1: 1.1, liteR: 1e9, liteEvery: 2, liteGrow: 1.3, thin: 3 };
 const woodCache = new Map();
 
 // Joined tubes for every branch of variant vi of a kind, in the tree's own frame. lite: thin branches left out
@@ -49,7 +60,7 @@ const woodCache = new Map();
 function woodGeometry(K, kind, vi, lite) {
   const key = (K.data === FT ? 'ficus' : kind) + vi + (lite ? 'l' : 'f');
   if (woodCache.has(key)) return woodCache.get(key);
-  const pos = [], nor = [], uv = [], idx = [], col = K.cut ? [] : null;
+  const pos = [], nor = [], uv = [], idx = [], col = K.cut || K.levels ? [] : null;
   const P = [], N = new THREE.Vector3(), T = new THREE.Vector3(), Tp = new THREE.Vector3(), Bv = new THREE.Vector3(), ax = new THREE.Vector3();
   for (const b of K.data.variants[vi].wood) {
     if (lite && (b.l >= 3 || (b.l === 2 && b.p[3] < K.liteR))) continue;   // afar: only the thicker branches
@@ -62,7 +73,7 @@ function woodGeometry(K, kind, vi, lite) {
     const segs = b.l === 0 ? (b.p[3] > 1500 && !lite ? 12 : 9) : b.l === 1 ? (lite ? 5 : 7) : (lite ? 3 : K.thin);
     P.length = 0;
     for (const i of pick) P.push(new THREE.Vector3(b.p[i * 4] / 100, b.p[i * 4 + 1] / 100, b.p[i * 4 + 2] / 100));
-    const base = pos.length / 3;
+    const base = pos.length / 3, lc = K.levels ? K.levels[Math.min(b.l, K.levels.length - 1)] : null;
     let s = 0, len = 0;
     if (col) for (let i = 1; i < n; i++) len += P[i].distanceTo(P[i - 1]);
     for (let i = 0; i < n; i++) {
@@ -83,7 +94,7 @@ function woodGeometry(K, kind, vi, lite) {
         const a = (j / segs) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
         const nx = N.x * c + Bv.x * sn, ny = N.y * c + Bv.y * sn, nz = N.z * c + Bv.z * sn;
         pos.push(P[i].x + nx * r, P[i].y + ny * r, P[i].z + nz * r); nor.push(nx, ny, nz); uv.push(j / segs, s / 1.1);
-        if (col) { const c = b.b !== undefined && s >= b.b * len ? K.cut : K.bark; col.push(c.r, c.g, c.b); }
+        if (col) { const c = lc || (b.b !== undefined && s >= b.b * len ? K.cut : K.bark); col.push(c.r, c.g, c.b); }
       }
       Tp.copy(T);
     }
@@ -94,7 +105,7 @@ function woodGeometry(K, kind, vi, lite) {
     const tip = pos.length / 3, last = base + (n - 1) * (segs + 1);     // close the end with a point
     const e = P[n - 1].clone().addScaledVector(T, b.p[(all - 1) * 4 + 3] / 10000 * 1.5);
     pos.push(e.x, e.y, e.z); nor.push(T.x, T.y, T.z); uv.push(0.5, s / 1.1 + 0.02);
-    if (col) { const c = b.b !== undefined ? K.cut : K.bark; col.push(c.r, c.g, c.b); }
+    if (col) { const c = lc || (b.b !== undefined ? K.cut : K.bark); col.push(c.r, c.g, c.b); }
     for (let j = 0; j < segs; j++) idx.push(last + j, last + j + 1, tip);
   }
   const g = new THREE.BufferGeometry();
@@ -107,7 +118,7 @@ function woodGeometry(K, kind, vi, lite) {
   return g;
 }
 
-// B: {wood: MeshBatch, leaves: QuadBatch}. opts.lite: lighter wood and single cards, for trees seen from afar.
+// B: {wood: MeshBatch, birch: MeshBatch, leaves: QuadBatch}. opts.lite: lighter wood and single cards, for trees seen from afar.
 // Returns the crown sphere for picking, like addTree.
 export const SHOW_TREES = Object.keys(KINDS);
 export function addShowTree(t, idx, B, opts = {}) {
@@ -117,7 +128,7 @@ export function addShowTree(t, idx, B, opts = {}) {
   const yaw = rnd() * Math.PI * 2, mir = rnd() < 0.5 ? -1 : 1, k = (0.95 + rnd() * 0.1) * (K.sc || 1);
   const base = new THREE.Vector3(wx(t.p[0]), SOIL_TOP, wz(t.p[1]));
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-  B.wood.add(woodGeometry(K, t.type, vi, !!opts.lite), new THREE.Matrix4().compose(base, q, new THREE.Vector3(k * mir, k, k)), K.cut ? null : K.bark);
+  B[K.batch || 'wood'].add(woodGeometry(K, t.type, vi, !!opts.lite), new THREE.Matrix4().compose(base, q, new THREE.Vector3(k * mir, k, k)), K.cut || K.levels ? null : K.bark);
   // plume cards: mirror x, scale, turn about the trunk, move to the tree's place
   const cy = Math.cos(yaw), sy = Math.sin(yaw);
   const pt = (x, y, z) => { x *= mir * k; y *= k; z *= k; return [base.x + x * cy + z * sy, base.y + y, base.z - x * sy + z * cy]; };
