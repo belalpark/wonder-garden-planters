@@ -12,6 +12,7 @@ import { addTree } from './tree.js';
 import { addSupport, bigBasket, addBench, addPole } from './props.js';
 import { buildWhole } from './whole.js';
 import { buildFair } from './fair.js';
+import { buildSite, zoneMask, zoneGround } from './site.js';
 
 export const DATA = G;
 export const FEATURED = G.featured;
@@ -191,8 +192,9 @@ export function makeLights(extent = 30, mapSize = 4096) {
   return { sun, hemi, follow };
 }
 
-// Ground with broad tone variation so the tiling does not show.
-function ground(M) {
+// Ground with broad tone variation so the tiling does not show: asphalt inside the Wonder Garden zone, light
+// paving outside it (site.js).
+function ground(M, small) {
   const g = new THREE.PlaneGeometry(1400, 1400, 70, 70); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position, uv = g.attributes.uv, col = new Float32Array(p.count * 3), n = makeNoise(909), n2 = makeNoise(910);
   for (let i = 0; i < p.count; i++) {
@@ -202,7 +204,7 @@ function ground(M) {
     col[i * 3] = v * 1.01; col[i * 3 + 1] = v; col[i * 3 + 2] = v * 0.985;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Mesh(g, M.asphalt); m.receiveShadow = true;
+  const m = new THREE.Mesh(g, zoneGround(M.asphalt.clone(), zoneMask(small ? 1024 : 2048))); m.receiveShadow = true;
   return m;
 }
 
@@ -245,7 +247,7 @@ export function buildGarden(kits, M, opts = {}) {
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(HORIZON, 45, 210);
   const underlay = planUnderlay();
-  scene.add(makeSky(), ground(M), paintShapes(), underlay);
+  scene.add(makeSky(), ground(M, !!opts.small), paintShapes(), underlay);
   const lights = makeLights(31, opts.shadow || 4096); scene.add(lights.sun, lights.sun.target, lights.hemi);
 
   const pick = [], items = {};
@@ -298,7 +300,7 @@ export function buildGarden(kits, M, opts = {}) {
     const rb = new Ribbons(); rb.line(ring, true, w, 0.02);
     const m = new THREE.Mesh(rb.build(), otherMat); scene.add(m); others[id] = m;
   }
-  const garden = { scene, lights, pick, items, whole: null, fair: null, markOther, ready: null };
+  const garden = { scene, lights, pick, items, whole: null, fair: null, site: null, markOther, ready: null };
   // The other 38 planters, their trees, posts and poles: built when asked (after the first picture), a few at a
   // time, so the page opens as fast as it did with the four alone. Resolves when they are in the scene.
   garden.buildRest = () => garden.ready || (garden.ready = (async () => {
@@ -310,6 +312,10 @@ export function buildGarden(kits, M, opts = {}) {
     fair.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
     scene.add(fair.group); pick.push(...fair.pick); garden.fair = fair;
     underlay.userData.fairLines.visible = false;
+    // the zone's edge and what lies around it
+    const site = buildSite(M, { small: !!opts.small });
+    site.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
+    scene.add(site.group); garden.site = site;
     return whole;
   })());
   return garden;
