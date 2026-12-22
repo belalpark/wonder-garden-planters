@@ -87,6 +87,11 @@ html[dir='ltr'] .app > * { direction: ltr; }
 /* ---------- the garden ---------- */
 .garden { position: relative; background: var(--night); overflow: hidden; min-height: 0; }
 .garden canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline-offset: -3px; }
+/* the centre of the view's movement, shown on the ground while the view moves (main.js keepOnProject) */
+.pivot { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(9, 38, 30, .6), inset 0 0 0 1px rgba(9, 38, 30, .6); transform: scaleY(var(--tilt, 1)); opacity: 0; transition: opacity .4s ease; pointer-events: none; }
+.pivot::after { content: ""; position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px rgba(9, 38, 30, .6); }
+.pivot.on { opacity: 1; transition-duration: .12s; }
+@media (prefers-reduced-motion: reduce) { .pivot { transition: none; } }
 .gtitle { position: absolute; z-index: 4; inset-block-start: 16px; inset-inline-start: 16px; max-width: calc(100% - 330px); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 12px; margin: 0; padding-block: 8px 9px; padding-inline: 18px 16px; border-radius: 25px; background: rgba(14, 43, 36, .9); color: #fff; pointer-events: none; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); }
 .gtitle h2 { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; white-space: nowrap; }
 .hint { margin: 0; font-size: 14.5px; line-height: 1.35; color: var(--on-dark-2); }

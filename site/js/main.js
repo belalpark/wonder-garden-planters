@@ -78,6 +78,11 @@ async function start(saved) {
     for (let i = 0; i < 4; i++) SITE[i] = i < 2 ? Math.min(SITE[i], b[i]) : Math.max(SITE[i], b[i]);
     for (const x of [b[0], b[2]]) for (const y of [b[1], b[3]]) for (const h of [0, 6]) wholePts.push(toW([x, y], h));
   }
+  // ... and the rides (their boxes, up to 25 m high: the drop tower and 2 Extreme rise above the frame), kiosks
+  // and game booths, so the whole project is in it
+  const key = (n) => n.replace(/\s+/g, '').toLowerCase(), rideH = (n) => (RIDES.find((r) => key(r.name) === key(n)) || { h: 6 }).h;
+  for (const r of DATA.rides) for (const x of [r.bb[0], r.bb[2]]) for (const y of [r.bb[1], r.bb[3]]) for (const h of [0, Math.min(25, rideH(r.name))]) wholePts.push(toW([x, y], h));
+  for (const k of [...DATA.kiosks, ...DATA.games]) for (const q of k.fp) wholePts.push(toW(q, 4));
   const SITE_C = toW([(SITE[0] + SITE[2]) / 2, (SITE[1] + SITE[3]) / 2], 0.5);
   WHOLE.target.copy(SITE_C);
   // Of the views from the entrance side, take the one that fits pts into the pane at the shortest distance.
@@ -121,15 +126,59 @@ async function start(saved) {
   gCam.position.copy(HOME.pos);
   const gCtl = new OrbitControls(gCam, gCanvas);
   gCtl.target.copy(HOME.target);
-  gCtl.enableDamping = !still; gCtl.dampingFactor = 0.1; gCtl.zoomToCursor = true;
+  // Every movement has one centre, the controls' target in the middle of the pane (see keepOnProject). Turning goes
+  // round it; zooming out (wheel or pinch) moves straight away from it, so the project stays in the frame; zooming
+  // in heads for the pointer or the fingers while the view looks down more than 22 degrees, and the centre follows
+  // to the middle of the pane (looking flatter, three.js would turn the view instead, so it goes in to the centre).
+  gCtl.enableDamping = !still; gCtl.dampingFactor = 0.1; gCtl.zoomToCursor = false;
   gCtl.minDistance = 3; gCtl.maxDistance = 460; gCtl.maxPolarAngle = Math.PI * 0.49; gCtl.screenSpacePanning = false;
   // moving the map: hold the wheel (middle button) down and drag; the right button and Shift + drag still work
   gCtl.mouseButtons.MIDDLE = THREE.MOUSE.PAN;
   gCanvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });   // no autoscroll on Windows
   gCanvas.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
   let gDirty = true, fly = null, dragging = false, lastMove = 0, lodPending = true, lodHold = 0;
-  // the target stays over the drawing
-  const BOX = { x0: wx(SITE[0]) - 15, x1: wx(SITE[2]) + 15, z0: wz(SITE[3]) - 15, z1: wz(SITE[1]) + 15 };
+  // The project: a point every 3 m along the outlines of what stands on it (planters, rides, kiosks, game booths;
+  // not the painted line work), in world metres, x and z interleaved.
+  const PROJ = (() => {
+    const out = [];
+    const walk = (pts, closed) => {
+      const n = pts.length;
+      if (n === 1) out.push(wx(pts[0][0]), wz(pts[0][1]));
+      for (let i = 0; i < (closed ? n : n - 1); i++) {
+        const a = pts[i], b = pts[(i + 1) % n], k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3));
+        for (let j = 0; j < k; j++) out.push(wx(a[0] + (b[0] - a[0]) * j / k), wz(a[1] + (b[1] - a[1]) * j / k));
+      }
+    };
+    for (const p of DATA.planters) walk(p.outer, true);
+    for (const r of DATA.rides) for (const pl of r.pls) walk(pl, false);
+    for (const k of [...DATA.kiosks, ...DATA.games]) walk(k.fp, true);
+    const seen = new Set(), kept = [];   // one point in each 3 m square is enough
+    for (let i = 0; i < out.length; i += 2) { const key = Math.round(out[i] / 3) * 4096 + Math.round(out[i + 1] / 3); if (!seen.has(key)) { seen.add(key); kept.push(out[i], out[i + 1]); } }
+    return Float32Array.from(kept);
+  })();
+  // The centre of every movement is the point of the ground in the middle of the pane (the controls' target):
+  // turning goes round it, the wheel and pinching go towards it, dragging the map moves it. It stays on the
+  // project: close up within NEAR metres of a planter, ride, kiosk or booth, so the middle of the pane never shows
+  // empty asphalt; farther out the project is drawn in towards the middle of the whole-project view, which the
+  // centre reaches at that view's distance, so the whole project stays in the frame. The camera moves with the
+  // centre, so at the edge the view stops instead of turning; from afar it cannot look flatter than FAR_TILT.
+  const NEAR = 18, FAR_TILT = THREE.MathUtils.degToRad(70), kept = new THREE.Vector3();
+  function keepOnProject() {
+    const tg = gCtl.target, C = WHOLE.target, d = gCam.position.distanceTo(tg);
+    const dW = WHOLE.pos.distanceTo(C), d0 = Math.min(dW * 0.8, Math.max(dW * 0.3, HOME.pos.distanceTo(HOME.target) * 1.3));
+    const s = THREE.MathUtils.clamp((dW - d) / Math.max(1, dW - d0), 0, 1);
+    // the nearest point of the project, drawn in towards C by s (C itself always counts)
+    let best = (tg.x - C.x) ** 2 + (tg.z - C.z) ** 2, bx = C.x, bz = C.z;
+    for (let i = 0; i < PROJ.length; i += 2) {
+      const x = C.x + (PROJ[i] - C.x) * s, z = C.z + (PROJ[i + 1] - C.z) * s, q = (tg.x - x) ** 2 + (tg.z - z) ** 2;
+      if (q < best) { best = q; bx = x; bz = z; }
+    }
+    const r = NEAR * s, dd = Math.sqrt(best);
+    kept.set(tg.x, THREE.MathUtils.clamp(tg.y, 0, 4), tg.z);
+    if (dd > r) { const f = r / dd; kept.x = bx + (tg.x - bx) * f; kept.z = bz + (tg.z - bz) * f; }
+    if (kept.distanceToSquared(tg) > 1e-8) { gCam.position.add(kept).sub(tg); tg.copy(kept); }
+    gCtl.maxPolarAngle = FAR_TILT + (Math.PI * 0.49 - FAR_TILT) * s;
+  }
   // Fog, the near plane and the sun's shadow box follow the view: close up the shadows are sharp, from afar they
   // cover the whole drawing.
   const shadowBox = { x: 0, z: 0, E: 0 }, look = new THREE.Vector3();
@@ -148,11 +197,45 @@ async function start(saved) {
       shadowBox.E = E; shadowBox.x = cx; shadowBox.z = cz; garden.lights.follow(cx, cz, E);
     }
   }
+  // a ring on the ground at the centre of the pane shows the centre while the view moves under the hand
+  const pivot = $('#pivot'), dirV = new THREE.Vector3();
+  let pivotOff = 0, wheelAt = -1e9;
+  const showPivot = () => {
+    if (!pivot) return;
+    dirV.copy(gCam.position).sub(gCtl.target).normalize();
+    pivot.style.setProperty('--tilt', Math.max(0.22, dirV.y).toFixed(3));
+    pivot.classList.add('on'); clearTimeout(pivotOff); pivotOff = setTimeout(() => pivot.classList.remove('on'), 700);
+  };
   gCtl.addEventListener('change', () => {
-    const tg = gCtl.target;
-    tg.x = Math.min(BOX.x1, Math.max(BOX.x0, tg.x)); tg.z = Math.min(BOX.z1, Math.max(BOX.z0, tg.z)); tg.y = Math.max(0, Math.min(4, tg.y));
+    gCtl.zoomToCursor = false;   // used up (the controls zoom at once, inside the event)
+    if (!fly) keepOnProject();
+    if (dragging || performance.now() - wheelAt < 400) showPivot();
     lastMove = performance.now(); viewChanged(); gDirty = true;
   });
+  // Before the controls read the wheel or a finger (listeners of the capture phase run first on the canvas itself):
+  // going in heads for the pointer, or for the point between two spreading fingers.
+  const steep = () => { dirV.copy(gCtl.target).sub(gCam.position).normalize(); return -dirV.y > Math.sin(THREE.MathUtils.degToRad(22)); };
+  gCanvas.addEventListener('wheel', (e) => { wheelAt = performance.now(); gCtl.zoomToCursor = e.deltaY < 0 && steep(); }, { passive: true, capture: true });
+  // Two fingers moving the map change their spacing at every step (each finger's step is read against the other's
+  // last place): only once they are 25% farther apart than they started does going in head for them, or the view
+  // would creep towards them while it is dragged.
+  const fingers = new Map(), gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let gap0 = 0;
+  gCanvas.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (fingers.size === 2) { const [a, b] = [...fingers.values()]; gap0 = gap(a, b); }
+  }, { capture: true });
+  gCanvas.addEventListener('pointermove', (e) => {
+    const was = fingers.get(e.pointerId); if (!was) return;
+    const now = [e.clientX, e.clientY];
+    if (fingers.size === 2) {
+      const o = [...fingers].find(([id]) => id !== e.pointerId)[1], g = gap(now, o);
+      gCtl.zoomToCursor = g > gap(was, o) && g > gap0 * 1.25 && steep();
+    }
+    fingers.set(e.pointerId, now);
+  }, { capture: true });
+  for (const t of ['pointerup', 'pointercancel']) gCanvas.addEventListener(t, (e) => fingers.delete(e.pointerId), { capture: true });
   gCtl.addEventListener('start', () => { fly = null; atHome = false; atWhole = false; dragging = true; });
   gCtl.addEventListener('end', () => { dragging = false; });
   function resizeGarden() {
@@ -160,7 +243,7 @@ async function start(saved) {
     gR.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); gR.setSize(w, h, false);
     gCam.aspect = w / h; gCam.updateProjectionMatrix();
     fitHome(); fitWhole();
-    gCtl.maxDistance = Math.max(460, WHOLE.pos.distanceTo(WHOLE.target) * 1.25);
+    gCtl.maxDistance = WHOLE.pos.distanceTo(WHOLE.target) * 1.1;   // a little past the whole project
     if (atHome && !fly) { gCam.position.copy(HOME.pos); gCtl.target.copy(HOME.target); gCtl.update(); }
     else if (atWhole && !fly) { gCam.position.copy(WHOLE.pos); gCtl.target.copy(WHOLE.target); gCtl.update(); }
     gDirty = true;
