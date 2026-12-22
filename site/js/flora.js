@@ -48,8 +48,9 @@ export function vineMound(q, c, w, h, purple, rnd) {
 // The two plantings of the site photos of 20 Dec 2026. 'vine': a knee-high band of sweet potato vine along the
 // wall, lime and dark purple in turns, with turf behind (uploads 03eac24d, ba9068be, e3af0538). 'bloom': a turf
 // margin along the wall, then low beds of white petunias with some magenta (8a9cfd9b, 41a74eb0, 7825a418).
-// The photos do not say which planter has which, except by the baskets (P12: vine); the rest is dealt out by number.
-const SCHEME = { P01: 'vine', P02: 'bloom', P03: 'vine', P06: 'bloom', P12: 'vine', P39: 'vine' };
+// Placed by the photos: P12 (vine, by the baskets) and P31 (bloom; the maple, the lamp post and the two curved posts of
+// 7825a418 fit P31's end only). Which scheme the other planters have is not known; it is dealt out by number.
+const SCHEME = { P01: 'vine', P02: 'bloom', P03: 'vine', P06: 'bloom', P12: 'vine', P31: 'bloom', P39: 'vine' };
 export const schemeFor = (id) => SCHEME[id] || (hashStr(id + 'pal') % 2 ? 'vine' : 'bloom');
 export const BLOOM = { white: ['#f7f4ee', '#fffdf6', '#efe9e2'].map(lin), magenta: ['#d81b7a', '#e2409a', '#c21568'].map(lin) };
 export const bloomAt = (z) => (z.g > 0.66 ? BLOOM.magenta : BLOOM.white);

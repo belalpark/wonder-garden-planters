@@ -328,7 +328,7 @@ function addBoot(M, lean, seed, B, lite) {
   for (const [a, y] of [[1.75, 0.75], [1.95, 1.1], [-1.85, 0.9], [-2.05, 1.3], [3.1, 1.6], [2.5, 2.2], [-2.6, 2.0]]) hang(a, BOOT_H + 0.05, y, vine, 0.2);
   for (const [a, y] of [[0.1, 2.9], [-0.35, 2.4], [0.75, 2.6], [-1.15, 2.5], [1.5, 2.1]]) hang(a, BOOT_H + 0.05, y, wist, 0.12);
   for (let i = 0; i < 60 * S; i++) {   // flowers filling the opening: an estimate, the photo stops below it
-    const a = i * 2.4, r = Math.sqrt((i + 0.5) / (60 * S)) * 0.6, p = [Math.sin(a) * r, BOOT_H + 0.22 * (1 - r * r * 2) + 0.05, Math.cos(a) * r], n = norm([p[0], 0.7, p[2]]);
+    const a = i * 2.4, r = Math.sqrt((i + 0.5) / (60 * S)) * 0.46, p = [Math.sin(a) * r, BOOT_H + 0.22 * (1 - r * r * 2) + 0.05, Math.cos(a) * r], n = norm([p[0], 0.7, p[2]]);
     L.disc(p, n, 0.32, rnd() * 6.283, CELL.blob, mulc(LEAFY, 0.8 + rnd() * 0.6), 0.3);
     for (let j = 0; j < 3; j++) L.disc([p[0] + (rnd() - 0.5) * 0.25, p[1] + 0.06 + rnd() * 0.08, p[2] + (rnd() - 0.5) * 0.25], n, 0.14, rnd() * 6.283, rnd() < 0.5 ? CELL.rose : CELL.petunia, pick(rnd() < 0.6 ? MAGENTA : WHITE, rnd), 0.3);
   }
