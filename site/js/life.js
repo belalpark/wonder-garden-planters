@@ -281,8 +281,6 @@ export function buildLife(fair, opts = {}) {
     const n0 = nearHome.length && rnd() < 0.34 ? nearHome[Math.floor(rnd() * nearHome.length)] : Math.floor(rnd() * NN);
     const u = { node: n0, prev: -1, x: net.x[n0], z: net.z[n0], hd: rnd() * TAU, v: 1.0 + rnd() * 0.38, spd: 0, pause: rnd() * 3, members: [], ox: 0, oz: 0, hx: net.x[n0], hz: net.z[n0], R: 22 + rnd() * 45 };
     if (members.length > 1) u.v = Math.min(u.v, 1.15);
-    const solo = members.length === 1;
-    u.ox = solo ? (rnd() - 0.5) * 1.0 : 0; u.oz = solo ? (rnd() - 0.5) * 1.0 : 0;
     members.forEach((d, i) => { const p = add(d, u.x, u.z, u.hd); p.lat = i ? FAM[i - 1][0] : 0; p.back = i ? FAM[i - 1][1] : 0; u.members.push(p); });
     nextNode(u); units.push(u);
   };
@@ -298,6 +296,11 @@ export function buildLife(fair, opts = {}) {
     let r = rnd() * tot, j = a[a.length - 1];
     for (let i = 0; i < a.length; i++) { r -= w[i]; if (r <= 0) { j = a[i]; break; } }
     u.prev = u.node; u.node = j;
+    // aim somewhere near the point, not at it, so people spread over the width of the walk instead of filing
+    // along its centre line: up to 1.6 m away (1 m for a group) where there is room, less in a narrow place
+    const free = 0.5 * (grid.at(net.x[j], net.z[j]) - 0.6), R = Math.max(0, Math.min(u.members.length > 1 ? 1.0 : 1.6, free));
+    const aa = rnd() * TAU, rr = R * Math.sqrt(rnd());
+    u.ox = Math.sin(aa) * rr; u.oz = Math.cos(aa) * rr;
   };
   for (let i = 0; i < nWalk[0]; i++) unit([dress(ADULT(rnd), rnd)]);
   for (let i = 0; i < nWalk[1]; i++) { const r = rnd(); unit(r < 0.45 ? [dress('thobe', rnd), dress('abaya', rnd)] : r < 0.75 ? [dress('abaya', rnd), dress('abaya', rnd)] : [dress('man', rnd), dress(rnd() < 0.5 ? 'man' : 'woman', rnd)]); }
