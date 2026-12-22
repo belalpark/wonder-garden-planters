@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { SOIL_TOP, wx, wz, lin, mulc } from './const.js';
 import { CELL } from './tex.js';
 import { mulberry32 } from './geo.js';
+import { addRedTree } from './redtree.js';
 
 const C = (l) => l.map(lin);
 const SPEC = {
@@ -19,7 +20,8 @@ const SPEC = {
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // B: {wood: MeshBatch, birch: MeshBatch, leaves: QuadBatch}. Returns the crown sphere for picking.
-export function addTree(t, idx, B) {
+export function addTree(t, idx, B, opts) {
+  if (t.type === 'maple') return addRedTree(t, idx, B, opts);    // the red show tree: Blender model, see redtree.js
   const sp = SPEC[t.type] || SPEC.ficus_s, rnd = mulberry32(7919 * (idx + 3));
   const base = V(wx(t.p[0]), SOIL_TOP - 0.04, wz(t.p[1]));
   const H = sp.H[0] + rnd() * (sp.H[1] - sp.H[0]);

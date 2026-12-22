@@ -237,7 +237,7 @@ export async function buildWhole(H) {
   // trees of the other planters
   const TB = { wood: new MeshBatch(), birch: new MeshBatch(), leaves: new QuadBatch() };
   for (const { p: pl } of OTHERS) for (const ti of uniqueTrees(pl)) {
-    const t = addTree(G.trees[ti], ti, TB);
+    const t = addTree(G.trees[ti], ti, TB, { lite: true });     // seen from afar: the red trees' lighter form
     const s = new THREE.Mesh(new THREE.SphereGeometry(t.r * 0.9, 8, 6), hullMat); s.position.copy(t.c); s.updateMatrixWorld(); s.userData.id = pl.id; pick.push(s);
   }
   const shadowed = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; group.add(o); return o; };

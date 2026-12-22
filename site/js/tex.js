@@ -287,6 +287,7 @@ export function streaks() {
 }
 
 /* ---------- flora atlas: 4 x 4 cells, light-valued so vertex colours tint them ---------- */
+// maple: the red show tree's florets (its legend name is Maple Tree (S))
 export const CELL = { vine: 0, leaf: 1, rose: 2, roseSide: 3, petunia: 4, pompon: 5, daisy: 6, grass: 7, maple: 8, ginkgo: 9, twig: 10, trail: 11, spike: 12, tiny: 13, frond: 14, blob: 15 };
 
 export function floraAtlas() {
@@ -370,10 +371,42 @@ export function floraAtlas() {
   cell(CELL.grass, () => {
     for (let i = 0; i < 34; i++) { const a = (rnd() - 0.5) * 1.5, len = 120 + rnd() * 110, x = 128 + (rnd() - 0.5) * 60; g.strokeStyle = shade('#ffffff', 0.6 + rnd() * 0.4); g.lineWidth = 3 + rnd() * 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, 250); g.quadraticCurveTo(x + Math.sin(a) * len * 0.4, 250 - len * 0.6, x + Math.sin(a) * len, 250 - Math.cos(a) * len); g.stroke(); }
   });
-  // 8 maple: palmate leaves scattered over the card
+  // 8 the red show tree: one plume, a mass of round pompons of small florets along a twig that enters at the
+  // bottom centre (close-ups of the tree, 20 Dec 2026). From the paths a plume reads as a lumpy mass, so the
+  // pompons overlap with no holes inside and only the rim is broken up (scattered florets alias into red
+  // shards at page scale). Drawn in its own measured reds, not light-valued: its cards carry a near-white tint.
   cell(CELL.maple, () => {
-    for (let i = 0; i < 15; i++) at(34 + rnd() * 188, 34 + rnd() * 188, rnd() * 6.3, () => { const tone = 0.68 + rnd() * 0.32; for (let k = -2; k <= 2; k++) { g.save(); g.rotate(k * 0.55); leaf(36 - Math.abs(k) * 6, 8.5, tone); g.restore(); } });
+    const rm = mulberry32(808);       // its own sequence: the cells after it keep their drawing
+    const PAL = ['#ea2a3a', '#e02436', '#f2404a', '#d01c30', '#bc1428', '#f45656', '#e6303f'].map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+    const rgb = (c, k) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
+    const pick = () => PAL[Math.floor(rm() * PAL.length)];
+    const bend = (rm() - 0.5) * 30, tilt = (rm() - 0.5) * 16;
+    const axis = (t) => [128 + bend * 2 * t * (1 - t) + tilt * t, 252 - 226 * t];
+    const half = (t) => 26 + 64 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.08 + t * 1.02)), 0.7);
+    g.strokeStyle = '#6b5646'; g.lineCap = 'round'; g.lineWidth = 2.4;
+    g.beginPath(); g.moveTo(...axis(0)); g.lineTo(...axis(0.25)); g.stroke();
+    const poms = [];
+    for (let k = 0; k < 88; k++) {
+      const t = 0.06 + rm() * 0.9, w = half(t), sd = (rm() + rm() - 1) * w, [ax, ay] = axis(t);
+      const R = (12 + rm() * 12) * (1 - 0.45 * Math.abs(sd) / w);
+      const x = ax + sd, y = ay + (rm() - 0.5) * 10;
+      if (Math.hypot(x - 128, y - 128) + R < 124) poms.push([x, y, R, rm()]);
+    }
+    poms.sort((a, b) => a[3] - b[3]);                                 // back first
+    for (const [px, py, R, depth] of poms) {
+      const base = pick().map((v) => v * (0.78 + 0.26 * depth));
+      const gr = g.createRadialGradient(px - R * 0.35, py - R * 0.4, R * 0.1, px, py, R);
+      const hi = base.map((v) => v * 1.25 * 0.88 + 255 * 0.12);           // sunlit side, a little paler (the photo's highlights)
+      gr.addColorStop(0, rgb(hi, 1)); gr.addColorStop(0.6, rgb(base, 1.0)); gr.addColorStop(1, rgb(base, 0.62));
+      g.fillStyle = gr; g.beginPath(); g.arc(px, py, R, 0, 6.3); g.fill();
+      for (let j = 0, m = 5 + Math.floor(rm() * 4); j < m; j++) {       // florets on the pompon's face
+        const rr = R * 0.72 * Math.sqrt(rm()), a = rm() * 6.283, fx = px + rr * Math.cos(a), fy = py + rr * Math.sin(a);
+        const lam = Math.max(0, 0.5 - ((fx - px) * 0.42 + (fy - py) * 0.5) / R);
+        g.fillStyle = rgb(pick(), 0.9 + 0.5 * lam); g.beginPath(); g.arc(fx, fy, R * (0.17 + rm() * 0.1), 0, 6.3); g.fill();
+      }
+    }
   });
+  for (let i = 0; i < 60; i++) rnd();   // what the old maple-leaf cell drew from the shared sequence
   // 9 ginkgo: fan leaves
   cell(CELL.ginkgo, () => {
     for (let i = 0; i < 17; i++) at(30 + rnd() * 196, 30 + rnd() * 196, rnd() * 6.3, () => { const tone = 0.7 + rnd() * 0.3, R = 26 + rnd() * 10; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, -Math.PI / 2 - 0.85, -Math.PI / 2 + 0.85); g.closePath(); g.fillStyle = shade('#ffffff', tone); g.fill(); g.strokeStyle = shade('#ffffff', tone * 0.7); g.lineWidth = 0.8; for (let k = -3; k <= 3; k++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.sin(k * 0.24) * R, -Math.cos(k * 0.24) * R); g.stroke(); } });
