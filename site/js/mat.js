@@ -7,8 +7,8 @@ import { wallMaterial } from './wallmodel.js';
 export function makeTextures() {
   return {
     asphalt: TX.asphalt(), lawn: TX.lawn(), mulch: TX.mulch(),
-    soilSec: TX.soilSection(), gravelSec: TX.gravelSection(), wallSec: TX.wallSection(), wicker: TX.wicker(),
-    bark: TX.bark(), streaks: TX.streaks(), flora: TX.floraAtlas(), panel: TX.basketPanel(), dot: TX.softDot(),
+    soilSec: TX.soilSection(), gravelSec: TX.gravelSection(), wallSec: TX.wallSection(),
+    bark: TX.bark(), streaks: TX.streaks(), flora: TX.floraAtlas(), dot: TX.softDot(),
   };
 }
 
@@ -34,8 +34,6 @@ export function makeMaterials(T, clip = null) {
   const metal = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.55 });
   const matte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0 });
   const matteClip = std({ vertexColors: true, roughness: 0.86 });
-  const wicker = new THREE.MeshStandardMaterial({ map: T.wicker.map, roughness: 0.7, metalness: 0, color: 0xe2c794 });
-  const panel = new THREE.MeshStandardMaterial({ map: T.panel, roughness: 0.6, metalness: 0 });
 
-  return { wall, lawn, asphalt, flora: flora(true), floraFree: flora(false), bark, birch, metal, matte, matteClip, wicker, panel, std, T };
+  return { wall, lawn, asphalt, flora: flora(true), floraFree: flora(false), bark, birch, metal, matte, matteClip, std, T };
 }

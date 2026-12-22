@@ -8,9 +8,10 @@ import G from '../data/garden.js';
 import { COURSE, COURSES, SOIL_TOP, ORIGIN, wx, wz, offsetRing, lin, mulc } from './const.js';
 import { planterField, bbox, mulberry32, hashStr, makeNoise, pointInPoly } from './geo.js';
 import { MeshBatch, QuadBatch } from './batch.js';
-import { makeDesign, paletteFor, MID_BLOOM, GREEN } from './flora.js';
+import { makeDesign, bloomAt, GREEN } from './flora.js';
 import { addTree } from './tree.js';
 import { addPole, addSupportLite } from './props.js';
+import { sculptureKeepOut } from './sculptures.js';
 import { planterMeshes, hullGeom, contactGeom } from './planter.js';
 import { wallModelGeometry, wallMaterial, DROP } from './wallmodel.js';
 
@@ -76,23 +77,17 @@ const RES = 10, AW = 1024;   // pixels per metre; atlas width
 const L2S = new Uint8Array(4096);
 for (let i = 0; i < 4096; i++) { const v = i / 4095; L2S[i] = Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)); }
 const s8 = (v) => L2S[Math.max(0, Math.min(4095, Math.round(v * 4095)))];
-const LAWN = lin('#567d30'), MULCH = lin('#4a3324'), WHITE = lin('#f4f2ec');
+const LAWN = lin('#567d30'), MULCH = lin('#4a3324');
 
-function paintBed(D, rect, pl, design, field) {
-  const pal = paletteFor(pl.id), rnd = mulberry32(hashStr(pl.id) ^ 0x5eed), vine = makeNoise(hashStr(pl.id) ^ 0x1234), lawnN = makeNoise(hashStr(pl.id) ^ 0x77aa);
-  const pick = (list, g) => list[Math.min(list.length - 1, Math.floor(g * list.length * 0.999))];
+function paintBed(D, rect, pl, design) {
+  const rnd = mulberry32(hashStr(pl.id) ^ 0x5eed), lawnN = makeNoise(hashStr(pl.id) ^ 0x77aa);
   for (let j = 0; j < rect.h; j++) for (let i = 0; i < rect.w; i++) {
-    const x = rect.x0 + (i + 0.5) / RES, y = rect.y0 + (j + 0.5) / RES;
-    let fol, cols = null, k = 0;
-    const d = -field.sample(x, y), z = d < 0.05 ? { kind: 'edge' } : design.at(x, y);
-    if (!z) fol = MULCH;
-    else if (z.kind === 'edge') { const v = vine(x * 0.32, y * 0.32); fol = v < 0.4 ? MULCH : v > 0.74 ? GREEN.purple : GREEN.lime; cols = [WHITE]; k = v < 0.4 ? 0.45 : 0.16; }
-    else if (z.kind === 'low') { fol = GREEN.mid; cols = pick(pal.low, z.g); k = 0.6; }
-    else if (z.kind === 'mid') { const m = pick(pal.mid, z.g); fol = GREEN.olive; cols = MID_BLOOM[m]; k = m.startsWith('salvia') ? 0.36 : 0.5; }
-    else if (z.kind === 'tall') { fol = GREEN.dark; cols = pick(pal.rose, z.g); k = 0.42; }
-    else if (z.kind === 'ring') { fol = GREEN.mid; cols = pal.ring[z.tree % pal.ring.length]; k = 0.6; }
-    else fol = mulc(LAWN, 0.9 + lawnN(x * 0.6, y * 0.6) * 0.22);
-    const c = cols && rnd() < k ? mulc(cols[Math.floor(rnd() * cols.length)], 0.8 + rnd() * 0.3) : mulc(fol, (cols ? 0.62 : 0.86) + rnd() * (cols ? 0.4 : 0.2));
+    const x = rect.x0 + (i + 0.5) / RES, y = rect.y0 + (j + 0.5) / RES, z = design.at(x, y);
+    let c;
+    if (!z) c = mulc(MULCH, 0.86 + rnd() * 0.2);
+    else if (z.kind === 'vine') c = mulc(z.purple ? GREEN.purple : GREEN.lime, 0.55 + rnd() * 0.5);
+    else if (z.kind === 'bloom') { const cols = bloomAt(z); c = rnd() < 0.66 ? mulc(cols[Math.floor(rnd() * cols.length)], 0.8 + rnd() * 0.3) : mulc(GREEN.mid, 0.62 + rnd() * 0.4); }
+    else c = mulc(LAWN, 0.86 + rnd() * 0.12 + lawnN(x * 0.6, y * 0.6) * 0.22);
     const o = ((rect.ay + j) * AW + rect.ax + i) * 4;
     D[o] = s8(c[0]); D[o + 1] = s8(c[1]); D[o + 2] = s8(c[2]); D[o + 3] = 255;
   }
@@ -135,10 +130,10 @@ export async function buildWhole(H) {
     const rect = rects.find((r) => r.id === pl.id);
     const trees = uniqueTrees(pl);
     const supports = G.supports.map((s, i) => ({ s, i })).filter((o) => o.s.pl === idx);
-    const keepOut = trees.map((ti) => ({ p: G.trees[ti].p, r: 0.3 })).concat(supports.map((o) => ({ p: o.s.p, r: 0.15 })));
+    const keepOut = trees.map((ti) => ({ p: G.trees[ti].p, r: 0.3 })).concat(supports.map((o) => ({ p: o.s.p, r: 0.15 })), sculptureKeepOut(pl.id));
     const field = planterField(pl.outer, pl.inners, 1, 8);
     const design = makeDesign(pl, field, trees.map((ti) => G.trees[ti]), keepOut);
-    paintBed(img.data, rect, pl, design, field);
+    paintBed(img.data, rect, pl, design);
     wall.add(wallModelGeometry(pl, 0), idx); bed.add(bedGeom(pl, rect, AH), idx); contact.add(contactGeom(pl), idx);
     const B = { metal: new MeshBatch(), clay: new MeshBatch() };
     for (const o of supports) addSupportLite(o.s, o.i, B);
@@ -193,7 +188,7 @@ export async function buildWhole(H) {
     const extra = H.kitMaterials(kit, M), pm = planterMeshes(kit.geo, M, extra, H.small ? 3 : 2);
     grp.add(pm.grp); grp.position.y = -DROP;
     const add = (g, m) => { if (!g) return; const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; grp.add(o); };
-    add(kit.flora, M.floraFree); add(kit.solids, M.matte);
+    add(kit.flora, M.floraFree);
     const su = H.buildSupports(kit.supports, []);
     add(su.metal, M.metal); add(su.clay, M.matte); add(su.leaves, M.floraFree);
     return {
