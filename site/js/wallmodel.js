@@ -1,39 +1,46 @@
-// The planter wall modelled in Blender (tools/wall/build_wall.py) on a planter of the page: separate split-face
-// blocks in running bond, open V joints on curves, and wedge-cut cap slabs that project over the face.
-// The colour and normals come from that model (tools/wall/bake_web.py); sizes are in data/wall.js: 4 courses of
-// 15 cm and a 14.2 cm cap, about 74 cm, estimated from site photos. The other planters keep the 110 cm wall.
+// The planter wall modelled in Blender (tools/wall/build_wall.py): separate split-face blocks in running bond,
+// open V joints on curves, and wedge-cut cap slabs that project over the face. The colour and normals come from
+// that model (tools/wall/bake_web.py). Two sets of sizes:
+//   SITE_WALL     the garden: 4 courses of 15 cm and a 14.2 cm cap, about 74 cm, ESTIMATED from site photos
+//   SECTION_WALL  the cut and irrigation views: 5 courses and a cap, 110 cm, the site engineer's stated height,
+//                 which their dimension lines and texts give
 import * as THREE from 'three';
 import W from '../data/wall.js';
-import { WALL_H, WALL_MODEL, wx, wz, offsetRing } from './const.js';
+import { WALL_H, COURSE, COURSES, CAP, BLOCK_L, wx, wz, offsetRing } from './const.js';
 import { splitRuns, polyLengths, pointAt, mulberry32, hashStr } from './geo.js';
 
-export const MODEL_H = W.courses * W.H + W.capH;
-// how much lower the bed, posts and trees of a planter stand when its wall is the modelled one
-export const dropOf = (id) => (WALL_MODEL.includes(id) ? WALL_H - MODEL_H : 0);
+export const SITE_WALL = W;
+export const SECTION_WALL = Object.assign({}, W, { W: BLOCK_L, WB: BLOCK_L * W.WB / W.W, H: COURSE, courses: COURSES, capH: CAP - 0.001, capOut: 0.018 });
+// how much lower the beds, posts and trees stand in the garden than in the 110 cm section
+export const DROP = WALL_H - (W.courses * W.H + W.capH);
 
-let _mat = null;
-export function loadWallMaterial(ms = 8000) {
-  if (_mat) return _mat;
+// One wall material per view or use; they all show the same two pictures. Until these load (and if they never
+// do) the blocks are plain concrete colour.
+const px = (r, g, b, cs) => { const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1); t.colorSpace = cs; t.needsUpdate = true; return t; };
+const plainC = px(170, 154, 130, THREE.SRGBColorSpace), plainN = px(128, 128, 255, THREE.NoColorSpace), made = [];
+let pics = null;
+export function wallMaterial(clip = null) {
+  const m = new THREE.MeshStandardMaterial({ map: pics ? pics[0] : plainC, normalMap: pics ? pics[1] : plainN, vertexColors: true, roughness: 0.95, metalness: 0, normalScale: new THREE.Vector2(1.35, 1.35), clippingPlanes: clip });
+  m.color.setScalar(1.12);      // the baked picture already holds some shade in the hollows
+  made.push(m);
+  return m;
+}
+export function loadWall(onLoad) {
   const L = new THREE.TextureLoader();
-  const both = Promise.all([L.loadAsync('img/wall/wall_c.webp'), L.loadAsync('img/wall/wall_n.webp')]).then(([map, normalMap]) => {
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = normalMap.anisotropy = 8;
-    const m = new THREE.MeshStandardMaterial({ map, normalMap, vertexColors: true, roughness: 0.95, metalness: 0, normalScale: new THREE.Vector2(1.35, 1.35) });
-    m.color.setScalar(1.12);      // the baked picture already holds some shade in the hollows
-    return m;
-  });
-  _mat = Promise.race([both, new Promise((_, no) => setTimeout(() => no(new Error('wall textures: no answer')), ms))]);
-  _mat.catch(() => { _mat = null; });
-  return _mat;
+  return Promise.all([L.loadAsync('img/wall/wall_c.webp'), L.loadAsync('img/wall/wall_n.webp')]).then((t) => {
+    t[0].colorSpace = THREE.SRGBColorSpace; t[0].anisotropy = t[1].anisotropy = 8; pics = t;
+    for (const m of made) { m.map = t[0]; m.normalMap = t[1]; }
+    if (onLoad) onLoad();
+  }).catch(() => {});
 }
 
 const AW = 1536, AH = 1024, PAD = 3;
-const cellUV = (x, y, w, h) => (u, v) => [(x + PAD + u * (w - 2 * PAD)) / AW, 1 - (y + h - PAD - v * (h - 2 * PAD)) / AH];
-const faceUV = (i) => cellUV((i % 2) * 512, (i >> 1) * 256, 512, 256);   // 0-3 blocks, 4-7 caps
+const cellUV = (x, y, w, h, PAD = 3) => (u, v) => [(x + PAD + u * (w - 2 * PAD)) / AW, 1 - (y + h - PAD - v * (h - 2 * PAD)) / AH];
+const faceUV = (i) => cellUV((i % 2) * 512, (i >> 1) * 256, 512, 256, i < 4 ? 3 : 11);   // 0-3 blocks, 4-7 caps, without their bright worn ends
 const plainUV = (rnd) => { const a = rnd() * 0.25, b = rnd() * 0.05, c = Math.floor(rnd() * 2); const f = cellUV(1024, c * 512, 512, 512); return (x, y) => f(Math.min(1, a + x / 0.4 * 0.7), Math.min(1, b + y / 0.4 * 0.9)); };
 
 class Out {
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.k = 0; }
+  constructor(W) { this.W = W; this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.k = 0; }
   v(P, N, U, t) { this.p.push(wx(P[0]), P[2], wz(P[1])); this.n.push(N[0], N[2], -N[1]); this.u.push(U[0], U[1]); this.c.push(t[0], t[1], t[2]); return this.k++; }
   quad(a, b, c, d) { this.i.push(a, b, c, a, c, d); }
   // corners counter-clockwise as seen from outside, plan coordinates with height third
@@ -44,8 +51,9 @@ class Out {
   }
   // split face from a to b (plan), z0..z0+h; u0..u1 is the part of the baked picture used
   face(a, b, z0, h, cell, u0, u1, bevel, step, t, under = false) {
+    const W = this.W;
     const len = Math.hypot(b[0] - a[0], b[1] - a[1]), T = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], N = [T[1], -T[0], 0], uv = faceUV(cell), R = W.relief[cell];
-    const cu = bevel ? W.chamf / (W.W - 0.004) : 0, us = [];
+    const cu = bevel && step ? W.chamf / (W.W - 0.004) : 0, us = [];
     if (cu && u0 < cu) us.push(u0);
     const n = step ? W.nx / step : 1;
     for (let i = 0; i <= n; i++) { const u = cu + (1 - 2 * cu) * i / n; if (u >= u0 - 1e-6 && u <= u1 + 1e-6) us.push(u); }
@@ -71,25 +79,27 @@ class Out {
   }
 }
 
-// step: how coarse the relief grid is (1 full, 2 half), 0 for the flat faces seen from afar
-export function wallModelGeometry(pl, step = 1) {
-  const O = new Out(), rnd = mulberry32(hashStr(pl.id) ^ 0x3a11), h = W.H - W.gap;
-  const tone = () => { const t = 0.93 + rnd() * 0.12, w = (rnd() - 0.5) * 0.03; return [t * (1 + w), t, t * (1 - w)]; };
+// step: how coarse the relief grid is (1 full, 2 half, 3 a third); 0: only what is seen from afar, flat fronts
+// and cap tops. W: the set of sizes.
+export function wallModelGeometry(pl, step = 2, W = SITE_WALL) {
+  const O = new Out(W), rnd = mulberry32(hashStr(pl.id) ^ 0x3a11), h = W.H - W.gap;
+  const tone = () => { const t = (step ? 0.93 : 0.88) + rnd() * 0.12, w = (rnd() - 0.5) * 0.03; return [t * (1 + w), t, t * (1 - w)]; };
   const along = (a, b, d) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l]; };
   // one block with its front from a to b; part: 0 whole, -1 left half, 1 right half
   const block = (a, b, k, part) => {
     if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.05) return;
-    a = along(a, b, 0.002); b = along(b, a, 0.002);
+    { const e = step ? 0.002 : 0.005; a = along(a, b, e); b = along(b, a, e); }
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]), T = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], N = [T[1], -T[0]], j = (rnd() - 0.5) * 0.004;
     a = [a[0] + N[0] * j, a[1] + N[1] * j]; b = [b[0] + N[0] * j, b[1] + N[1] * j];
     const z = k * W.H, t = tone(), c = Math.floor(rnd() * 4), U = plainUV(rnd), taper = (W.W - W.WB) / 2, z1 = z + h;
     O.face(a, b, z, h, c, part === 1 ? 0.5 : 0, part === -1 ? 0.5 : 1, true, step, t, k === W.courses - 1);
+    if (!step) return;
     const la = part === 1 ? 0 : W.chamf, lb = part === -1 ? 0 : W.chamf, D = W.D - 0.02;
     const p = (q, s, d, y) => [q[0] + T[0] * s - N[0] * d, q[1] + T[1] * s - N[1] * d, y];
     const A0 = [a, 0, la], A1 = [a, taper, D], B0 = [b, 0, lb], B1 = [b, -taper, D], at = (q, y) => p(q[0], q[1], q[2], y);
     O.flat([at(A1, z), at(A0, z), at(A0, z1), at(A1, z1)], [U(0, 0), U(D, 0), U(D, h), U(0, h)], t);
     O.flat([at(B0, z), at(B1, z), at(B1, z1), at(B0, z1)], [U(0, 0), U(D, 0), U(D, h), U(0, h)], t);
-    O.flat([at(A0, z1), at(B0, z1), at(B1, z1), at(A1, z1)], [U(0, 0), U(l, 0), U(l, D), U(0, D)], t);
+    if (step < 3) O.flat([at(A0, z1), at(B0, z1), at(B1, z1), at(A1, z1)], [U(0, 0), U(l, 0), U(l, D), U(0, D)], t);
   };
   const cap = (f0, f1, b1, b0) => {
     const z = W.courses * W.H + (rnd() - 0.5) * 0.002, z1 = z + W.capH, t = tone(), U = plainUV(rnd);
@@ -98,6 +108,7 @@ export function wallModelGeometry(pl, step = 1) {
     O.face(f0, f1, z, W.capH, 4 + Math.floor(rnd() * 4), 0, 1, false, step, t);
     const q = (P, y) => [P[0], P[1], y], c = W.capH;
     O.flat([q(f0, z1), q(f1, z1), q(b1, z1), q(b0, z1)], [U(0, 0), U(L, 0), U(L, D * 0.95), U(0, D * 0.95)], t);
+    if (!step) return;
     O.flat([q(b0, z), q(f0, z), q(f0, z1), q(b0, z1)], [U(0, 0), U(D, 0), U(D, c), U(0, c)], t);
     O.flat([q(f1, z), q(b1, z), q(b1, z1), q(f1, z1)], [U(0, 0), U(D, 0), U(D, c), U(0, c)], t);
     O.flat([q(b1, z), q(b0, z), q(b0, z1), q(b1, z1)], [U(0, 0), U(L, 0), U(L, c), U(0, c)], t);
@@ -129,7 +140,7 @@ export function wallModelGeometry(pl, step = 1) {
     for (let i = 0; i < n; i++) cap(J[i][0], J[i + 1][0], J[i + 1][1], J[i][1]);
   }
   // dark fill behind the blocks, so an open joint does not show through the planter
-  const back = offsetRing(pl.outer, -(W.D - 0.03)), dark = [0.12, 0.11, 0.1], U = plainUV(rnd), top = W.courses * W.H - 0.004;
+  const back = offsetRing(pl.outer, step ? -(W.D - 0.03) : -0.03), dark = [0.12, 0.11, 0.1], U = plainUV(rnd), top = W.courses * W.H - 0.004;
   for (let i = 0; i < back.length; i++) { const a = back[i], b = back[(i + 1) % back.length]; O.flat([[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], top], [a[0], a[1], top]], [U(0, 0), U(.3, 0), U(.3, .3), U(0, .3)], dark); }
   return O.build();
 }

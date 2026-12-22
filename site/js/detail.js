@@ -11,6 +11,7 @@ import { COURSE, COURSES, WALL_H, GRAVEL, SOIL_TOP, ORIGIN, toW, wx, wz, offsetR
 import { lineCrossings, polyLengths, makeNoise, mulberry32, hashStr } from './geo.js';
 import { makeMaterials } from './mat.js';
 import { planterMeshes } from './planter.js';
+import { SECTION_WALL } from './wallmodel.js';
 import { buildTrees, buildSupports, kitMaterials, skyFor, DATA } from './garden.js';
 import { MeshBatch } from './batch.js';
 
@@ -90,7 +91,7 @@ export function makeDetail(kits, T) {
     // the planter itself, cut by the four planes
     const extra = kitMaterials(kit, M);
     for (const m of Object.values(extra)) skyFor(m);
-    const pm = planterMeshes(kit.geo, M, extra); grp.add(pm.grp);
+    const pm = planterMeshes(kit.geo, M, extra, 2, SECTION_WALL); grp.add(pm.grp);
     const fl = new THREE.Mesh(kit.flora, M.flora); fl.castShadow = fl.receiveShadow = true; grp.add(fl);
     if (kit.solids) { const m = new THREE.Mesh(kit.solids, M.matteClip); m.castShadow = m.receiveShadow = true; grp.add(m); }
     const add = (geom, mat) => { if (!geom) return; const m = new THREE.Mesh(geom, mat); m.castShadow = m.receiveShadow = true; grp.add(m); };
@@ -207,7 +208,7 @@ export function makeDetail(kits, T) {
     const capFilmMat = new THREE.MeshStandardMaterial({ color: 0x4aa6ee, emissive: 0x2f7fc8, emissiveIntensity: 0.65, roughness: 0.04, metalness: 0, transparent: true, opacity: 0, alphaMap: spillC.t, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, clippingPlanes: planes, envMapIntensity: 1.6 });
     const capFilm = new THREE.Mesh(kit.geo.cap, capFilmMat); capFilm.renderOrder = 4;
     // curtain down the outer face
-    const ring = offsetRing(pl.outer, 0.024), rl = polyLengths(ring.concat([ring[0]])), cp = [], cuv = [], cuv1 = [], ci = [];
+    const ring = offsetRing(pl.outer, 0.04), rl = polyLengths(ring.concat([ring[0]])), cp = [], cuv = [], cuv1 = [], ci = [];
     for (let i = 0; i <= ring.length; i++) {
       const q = ring[i % ring.length], u = rl[i] / 0.9, u1 = (q[0] - fld.x0) / fld.size[0], v1 = 1 - (q[1] - fld.y0) / fld.size[1];
       cp.push(wx(q[0]), WALL_H + 0.004, wz(q[1]), wx(q[0]), 0.004, wz(q[1])); cuv.push(u, WALL_H / 0.9, u, 0); cuv1.push(u1, v1, u1, v1);

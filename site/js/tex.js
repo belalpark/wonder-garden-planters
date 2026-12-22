@@ -73,52 +73,6 @@ export function asphalt() {
   return { map: texFrom(cv, { repeat: [1, 1] }), normalMap: texFrom(normalFromHeight(H, S, S, 2.2), { srgb: false, repeat: [1, 1] }) };
 }
 
-// 2 x 2 atlas of split-face blocks. Each cell is one block face with a worn chamfer round it.
-export function blockAtlas() {
-  const CW = 512, CH = 256, W = CW * 2, Hh = CH * 2;
-  const H = new Float32Array(W * Hh);
-  const noises = [makeNoise(21), makeNoise(22), makeNoise(23), makeNoise(24)];
-  const fine = makeNoise(29), rnd = mulberry32(77);
-  const specks = new Float32Array(W * Hh);
-  for (let i = 0; i < 26000; i++) { const x = Math.floor(rnd() * W), y = Math.floor(rnd() * Hh); specks[y * W + x] = rnd() < 0.5 ? -(0.3 + rnd() * 0.5) : 0.3 + rnd() * 0.6; }
-  const cv = fillPixels(W, Hh, (x, y, o) => {
-    const cx = x >= CW ? 1 : 0, cy = y >= CH ? 1 : 0, c = cy * 2 + cx;
-    const u = (x - cx * CW) / CW, v = (y - cy * CH) / CH;
-    const n = noises[c];
-    const lump = fbm(n, u * 5 + c * 7.3, v * 2.6, 4);            // broad split-face relief
-    const ridge = 1 - Math.abs(2 * fbm(n, u * 11 + 3.1, v * 6 + c, 3) - 1);
-    const grain = fine(x * 0.35, y * 0.35);
-    const edge = Math.min(u, 1 - u) * CW, edgeV = Math.min(v, 1 - v) * CH;
-    const e = Math.min(edge, edgeV);
-    const bevel = Math.min(1, e / 13);                           // 0 at the arris
-    const h = (lump * 0.9 + ridge * 0.35 + grain * 0.12) * (0.25 + 0.75 * bevel) + bevel * 0.5;
-    H[y * W + x] = h;
-    const sp = specks[y * W + x];
-    const tone = 0.80 + lump * 0.26 + ridge * 0.06 + sp * 0.10;
-    const ao = 0.62 + 0.38 * Math.min(1, e / 9);
-    const warm = [0, 0.012, -0.012, 0.02][c];
-    o[0] = Math.min(255, 201 * tone * ao * (1 + warm));
-    o[1] = Math.min(255, 183 * tone * ao);
-    o[2] = Math.min(255, 146 * tone * ao * (1 - warm));
-  });
-  return { map: texFrom(cv), normalMap: texFrom(normalFromHeight(H, W, Hh, 5.5), { srgb: false }) };
-}
-
-export function capConcrete() {
-  const S = 512, n = makeNoise(31), n2 = makeNoise(32), rnd = mulberry32(8);
-  const H = new Float32Array(S * S);
-  const pits = new Float32Array(S * S);
-  for (let i = 0; i < 700; i++) { const x = Math.floor(rnd() * S), y = Math.floor(rnd() * S); pits[y * S + x] = 1; pits[y * S + ((x + 1) % S)] = 0.6; }
-  const cv = fillPixels(S, S, (x, y, o) => {
-    const m = tileNoise(n, x, y, S, S, 4), f = tileNoise(n2, x, y, S, S, 60);
-    const p = pits[y * S + x];
-    const t = 0.90 + m * 0.13 + f * 0.05 - p * 0.22;
-    H[y * S + x] = f * 0.25 - p;
-    o[0] = 214 * t; o[1] = 207 * t; o[2] = 192 * t;
-  });
-  return { map: texFrom(cv, { repeat: [1, 1] }), normalMap: texFrom(normalFromHeight(H, S, S, 1.2), { srgb: false, repeat: [1, 1] }) };
-}
-
 export function lawn() {
   const S = 512, rnd = mulberry32(41), n = makeNoise(42);
   const cv = canvas(S, S), g = cv.getContext('2d');

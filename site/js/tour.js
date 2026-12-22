@@ -4,6 +4,7 @@
 // Built by AITCO on the earlier version of the page; text in both languages, sources on every card.
 import * as THREE from 'three';
 import { WALL_H, SOIL_TOP, ORIGIN } from './const.js';
+import { DROP } from './wallmodel.js';
 import { LAYERS } from './layers.js';
 import { t, pick, getLang, onLang } from './i18n.js';
 import { opened, closed } from './back.js';
@@ -22,7 +23,7 @@ export const POINTS = [
     spec: { ar: 'تربة 40 سم فوق حصى 70 سم', en: '40 cm soil over 70 cm gravel' },
     text: { ar: 'تربة زراعية سماكتها 40 سم فوق طبقة حصى سماكتها 70 سم، وسطح التربة بمستوى رأس الجدار تقريباً.', en: 'Planting soil 40 cm deep over a 70 cm layer of gravel; the soil surface is almost level with the top of the wall.' },
     src: { ar: 'السماكات بإفادة مهندس الموقع. طلبا فحص الحصى والتربة (WIR-AR-006 وWIR-AR-007) عليهما Noted من الاستشاري في 7 ديسمبر 2026.', en: 'Depths as stated by the site engineer. The inspection requests for the gravel and the soil (WIR-AR-006 and WIR-AR-007) were marked Noted by the consultant on 7 Dec 2026.' },
-    at: { s: 0.4, out: -1.7, y: SOIL_TOP + 0.12 },
+    at: { s: 0.4, out: -1.7, y: SOIL_TOP - DROP + 0.12 },
   },
   {
     n: 2, key: 'rim', hi: ['cap', 'water'], photos: ['water'], water: true,
@@ -30,7 +31,7 @@ export const POINTS = [
     spec: { ar: 'من هنا يخرج ماء الري الزائد', en: 'Where surplus irrigation water leaves' },
     text: { ar: 'سطح التربة يكاد يساوي رأس الجدار، فالماء الذي يزيد عمّا تتشربه التربة يغمر السطح ثم يجري فوق الغطاء إلى الأرض. هذا ما يعرضه مشهد الري.', en: 'The soil surface is almost level with the top of the wall, so water beyond what the soil can take floods the surface and runs over the cap to the ground. This is what the irrigation scene shows.' },
     src: { ar: 'صورة من الموقع بتاريخ 20 ديسمبر 2026 الساعة 7:34 صباحاً بحسب ختمها. طلب فحص شبكة الري المؤقتة (WIR-ME-001) حصل على B من الاستشاري في 6 ديسمبر 2026 مع السماح بالري اليدوي بالخراطيم.', en: 'Site photo of 20 Dec 2026, 7:34 am by its stamp. The inspection request for the temporary irrigation network (WIR-ME-001) got B from the consultant on 6 Dec 2026, with manual watering by hose allowed.' },
-    at: { s: -1.5, out: -0.19, y: WALL_H + 0.04 }, more: { label: { ar: 'شاهد مشهد الري', en: 'Watch the irrigation scene' }, act: 'water' },
+    at: { s: -1.5, out: -0.19, y: WALL_H - DROP + 0.04 }, more: { label: { ar: 'شاهد مشهد الري', en: 'Watch the irrigation scene' }, act: 'water' },
   },
   {
     n: 3, key: 'wall', hi: ['wall', 'cap', 'liner'], photos: ['wall', 'liner'],
@@ -38,7 +39,7 @@ export const POINTS = [
     spec: { ar: 'بلوك 110 سم، ومشمع 400 ميكرون حتى أسفل الغطاء', en: '110 cm blockwork; 400 micron liner up to under the cap' },
     text: { ar: 'جدار من البلوك بغطاء علوي، ارتفاعه 110 سم وسماكته 38 سم. من الداخل يبطّن مشمع بولي إيثيلين قاع الحوض ووجه الجدار حتى أسفل الغطاء، فيفصل الحصى والتربة عن فواصل البلوك.', en: 'A block wall with a cap, 110 cm high and 38 cm thick. Inside, a polyethylene liner lines the base and the inner face of the wall up to under the cap, keeping the gravel and soil off the block joints.' },
     src: { ar: 'الارتفاع ونوع المشمع بإفادة مهندس الموقع، والسماكة من المخطط التنفيذي. طلبا فحص تركيب الأحواض (WIR-AR-004) والعزل الداخلي (WIR-AR-005) حصلا على B مع عبارة «لا مانع لدينا من الاستلام» في 7 ديسمبر 2026.', en: 'Height and liner type as stated by the site engineer; thickness from the as-built drawing. The inspection requests for installing the planters (WIR-AR-004) and the internal waterproofing (WIR-AR-005) got B with "no objection to handover" on 7 Dec 2026.' },
-    at: { s: 0.4, out: 0.02, y: 0.62 }, more: { label: { ar: 'منظور الطبقات', en: 'Layers view' }, act: 'layers', layer: 'liner' },
+    at: { s: 0.4, out: 0.02, y: 0.42 }, more: { label: { ar: 'منظور الطبقات', en: 'Layers view' }, act: 'layers', layer: 'liner' },
   },
   {
     n: 4, key: 'pipe', hi: ['pipe'], photos: ['pipe'],
