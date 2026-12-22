@@ -215,7 +215,7 @@ export async function buildWhole(H) {
   await pause();
 
   // trees of the other planters
-  const TB = { wood: new MeshBatch(), birch: new MeshBatch(), leaves: new QuadBatch() };
+  const TB = { wood: new MeshBatch(), birch: new MeshBatch(), metal: new MeshBatch(), leaves: new QuadBatch() };
   for (const { p: pl } of OTHERS) for (const ti of uniqueTrees(pl)) {
     const t = addTree(G.trees[ti], ti, TB, { lite: true });     // seen from afar: the red trees' lighter form
     const s = new THREE.Mesh(new THREE.SphereGeometry(t.r * 0.9, 8, 6), hullMat); s.position.copy(t.c); s.updateMatrixWorld(); s.userData.id = pl.id; pick.push(s);
@@ -223,6 +223,7 @@ export async function buildWhole(H) {
   const shadowed = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; group.add(o); return o; };
   if (!TB.wood.empty()) shadowed(TB.wood.build(), M.bark);
   if (!TB.birch.empty()) shadowed(TB.birch.build(), M.birch);
+  if (!TB.metal.empty()) shadowed(TB.metal.build(), M.metal);
   if (!TB.leaves.empty()) shadowed(TB.leaves.build(), M.floraFree);
   // lighting poles: in the other planters on the soil, outside the planters on the ground
   const PB = new MeshBatch();

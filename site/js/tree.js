@@ -5,6 +5,7 @@ import { SOIL_TOP, wx, wz, lin, mulc } from './const.js';
 import { CELL } from './tex.js';
 import { mulberry32 } from './geo.js';
 import { addShowTree, SHOW_TREES } from './redtree.js';
+import { addThemedTree } from './themed.js';
 
 const C = (l) => l.map(lin);
 const SPEC = {
@@ -14,13 +15,13 @@ const SPEC = {
   ficus_s: { H: [4.5, 5.2], trunk: 0.46, cell: CELL.blob, cols: C(['#2f6a2e', '#3c7f37', '#27562a', '#4a8f3f']), bark: '#7a6c5c', n: 250, size: [0.5, 0.72], rk: 1.05, vk: 1.0, nb: 5 },
   ficus_m: { H: [6.1, 6.8], trunk: 0.46, cell: CELL.blob, cols: C(['#2f6a2e', '#3c7f37', '#27562a', '#4a8f3f']), bark: '#7a6c5c', n: 340, size: [0.58, 0.85], rk: 1.0, vk: 1.0, nb: 6 },
   cassia:  { H: [5.8, 6.3], trunk: 0.42, cell: CELL.ficus, cols: C(['#2f6a2e', '#3f7d36', '#2a5a2b']), bark: '#e9e5d8', branch: '#8c4d3c', n: 330, size: [0.6, 0.9], rk: 0.92, vk: 0.9, nb: 7, flowers: C(['#f6d21f', '#f9e04c']) },
-  themed:  { H: [6.0, 6.6], trunk: 0.5, cell: CELL.blob, cols: C(['#2a5a2b', '#356b31']), bark: '#8d8a84', n: 200, size: [0.55, 0.8], rk: 1.0, vk: 0.9, nb: 5 },
 };
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// B: {wood: MeshBatch, birch: MeshBatch, leaves: QuadBatch}. Returns the crown sphere for picking.
+// B: {wood: MeshBatch, birch: MeshBatch, metal: MeshBatch, leaves: QuadBatch}. Returns the crown sphere for picking.
 export function addTree(t, idx, B, opts) {
+  if (t.type === 'themed') return addThemedTree(t, idx, B, opts);           // the bronze column with a purple plume, see themed.js
   if (SHOW_TREES.includes(t.type)) return addShowTree(t, idx, B, opts);   // the red, yellow, orange-trunk and green (ficus) show trees: Blender models, see redtree.js
   const sp = SPEC[t.type] || SPEC.ficus_s, rnd = mulberry32(7919 * (idx + 3));
   const base = V(wx(t.p[0]), SOIL_TOP - 0.04, wz(t.p[1]));

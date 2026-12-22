@@ -95,7 +95,7 @@ export function makeDetail(kits, T) {
     if (kit.solids) { const m = new THREE.Mesh(kit.solids, M.matteClip); m.castShadow = m.receiveShadow = true; grp.add(m); }
     const add = (geom, mat) => { if (!geom) return; const m = new THREE.Mesh(geom, mat); m.castShadow = m.receiveShadow = true; grp.add(m); };
     const tr = buildTrees(kit.trees.filter((ti) => inBlock(DATA.trees[ti].p, 0.35)));
-    add(tr.wood, M.bark); add(tr.birch, M.birch); add(tr.leaves, M.floraFree);
+    add(tr.wood, M.bark); add(tr.birch, M.birch); add(tr.metal, M.metal); add(tr.leaves, M.floraFree);
     const su = buildSupports(kit.supports.filter((s) => inBlock(s.s.p, 0.3)), kit.poles.filter((p) => p.k === 'p4' && inBlock(p.p, 0.3)));
     add(su.metal, M.metal); add(su.clay, M.matte); add(su.leaves, M.floraFree);
 

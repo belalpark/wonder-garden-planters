@@ -46,9 +46,9 @@ export function makeKit(id) {
 }
 
 export function buildTrees(indices) {
-  const B = { wood: new MeshBatch(), birch: new MeshBatch(), leaves: new QuadBatch() }, info = [];
+  const B = { wood: new MeshBatch(), birch: new MeshBatch(), metal: new MeshBatch(), leaves: new QuadBatch() }, info = [];
   for (const ti of indices) info.push(Object.assign({ idx: ti }, addTree(G.trees[ti], ti, B)));
-  return { wood: B.wood.empty() ? null : B.wood.build(), birch: B.birch.empty() ? null : B.birch.build(), leaves: B.leaves.empty() ? null : B.leaves.build(), info };
+  return { wood: B.wood.empty() ? null : B.wood.build(), birch: B.birch.empty() ? null : B.birch.build(), metal: B.metal.empty() ? null : B.metal.build(), leaves: B.leaves.empty() ? null : B.leaves.build(), info };
 }
 
 export function buildSupports(list, poles = []) {
@@ -260,6 +260,7 @@ export function buildGarden(kits, M, opts = {}) {
     const tr = buildTrees(kit.trees);
     if (tr.wood) grp.add(shadowed(new THREE.Mesh(tr.wood, M.bark)));
     if (tr.birch) grp.add(shadowed(new THREE.Mesh(tr.birch, M.birch)));
+    if (tr.metal) grp.add(shadowed(new THREE.Mesh(tr.metal, M.metal)));
     if (tr.leaves) grp.add(shadowed(new THREE.Mesh(tr.leaves, M.floraFree)));
     const su = buildSupports(kit.supports, kit.poles);
     if (su.metal) grp.add(shadowed(new THREE.Mesh(su.metal, M.metal)));
