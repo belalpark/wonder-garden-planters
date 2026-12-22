@@ -10,7 +10,7 @@ import { planterField, bbox, mulberry32, hashStr, makeNoise, polyArea, pointInPo
 import { MeshBatch, QuadBatch } from './batch.js';
 import { makeDesign, paletteFor, MID_BLOOM, GREEN } from './flora.js';
 import { addTree } from './tree.js';
-import { addPole } from './props.js';
+import { addPole, addSupportLite } from './props.js';
 import { planterMeshes, hullGeom, contactGeom } from './planter.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -155,26 +155,6 @@ function bedGeom(pl, rect, AH) {
   return g;
 }
 
-// ---- basket posts from afar: post, arms, a pot and a ball of flowers per arm ----
-const BLACK = new THREE.Color(0x141517);
-const POT = new THREE.LatheGeometry([[0.03, -0.17], [0.15, -0.12], [0.2, 0]].map((p) => new THREE.Vector2(p[0], p[1])), 6);
-const PUFF = new THREE.IcosahedronGeometry(0.2, 0);
-const LITE_FLOWERS = ['#c8467f', '#ece7ea', '#8a5bb8', '#e57560', '#e2bf3a', '#6f9a3c'].map((h) => new THREE.Color(h));
-function liteSupport(s, idx, B) {
-  const rnd = mulberry32(104729 * (idx + 11));
-  const base = V(wx(s.p[0]), SOIL_TOP - 0.03, wz(s.p[1])), H = 2.1;
-  B.metal.bar(base, base.clone().add(V(0, H, 0)), 0.032, 0.032, BLACK, 5);
-  const arms = Math.max(1, s.n | 0), L = arms > 4 ? 0.72 : 0.56, m = new THREE.Matrix4(), q = new THREE.Quaternion();
-  for (let i = 0; i < arms; i++) {
-    const a = s.rot + (i / arms) * 6.283, d = V(Math.cos(a), 0, -Math.sin(a));
-    const p0 = base.clone().add(V(0, H - 0.34, 0)), p2 = p0.clone().addScaledVector(d, L).add(V(0, 0.1, 0));
-    B.metal.bar(p0, p2, 0.014, 0.012, BLACK, 3);
-    const rim = p2.clone().add(V(0, -0.46, 0));
-    B.clay.add(POT, m.makeTranslation(rim.x, rim.y, rim.z), new THREE.Color(rnd() < 0.28 ? 0x8c8e8b : 0xbf5f38));
-    B.clay.add(PUFF, m.compose(rim.clone().add(V(0, 0.03, 0)), q, V(1, 0.75, 1)), LITE_FLOWERS[Math.floor(rnd() * LITE_FLOWERS.length)]);
-  }
-}
-
 const pause = () => new Promise((r) => setTimeout(r, 0));
 
 // Builds the far forms, the trees and poles of the other planters, and returns the near-view manager.
@@ -207,7 +187,7 @@ export async function buildWhole(H) {
     paintBed(img.data, rect, pl, design, field);
     wall.add(wallGeom(pl), idx); cap.add(capGeom(pl), idx); bed.add(bedGeom(pl, rect, AH), idx); contact.add(contactGeom(pl), idx);
     const B = { metal: new MeshBatch(), clay: new MeshBatch() };
-    for (const o of supports) liteSupport(o.s, o.i, B);
+    for (const o of supports) addSupportLite(o.s, o.i, B);
     if (!B.metal.empty()) metal.add(B.metal.build(), idx);
     if (!B.clay.empty()) clay.add(B.clay.build(), idx);
     const hull = new THREE.Mesh(hullGeom(pl, COURSE * COURSES + 0.6), hullMat); hull.userData.id = pl.id; pick.push(hull);
