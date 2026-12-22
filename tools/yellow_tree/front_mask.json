@@ -1,0 +1,19 @@
+{
+ "photo": "upload 41a74eb0, crop (0, 0, 640, 1000) of 1200 x 1600",
+ "crop": [
+  0,
+  0,
+  640,
+  1000
+ ],
+ "f_px": 1155.0,
+ "cx": 600.0,
+ "cy": 800.0,
+ "position": [
+  4.418,
+  -10.5,
+  1.364
+ ],
+ "looks": "+Y, level",
+ "note": "tree soil = z 0 at the trunk; estimates +-20%"
+}

@@ -407,10 +407,49 @@ export function floraAtlas() {
     }
   });
   for (let i = 0; i < 60; i++) rnd();   // what the old maple-leaf cell drew from the shared sequence
-  // 9 ginkgo: fan leaves
+  // 9 the yellow show tree: one spray of fan-shaped (ginkgo) leaves on short spurs along a twig that enters at the
+  // bottom centre (site photos of 20 Dec 2026: leaves 7-10 cm wide in clusters of 3-6). Drawn in the leaves'
+  // golden yellow (the photo taken in plain daylight: lemon-gold to amber), darker toward each petiole, with fine
+  // veins; its cards carry a near-white tint. Its own random sequence, so the cells after it keep their drawing.
   cell(CELL.ginkgo, () => {
-    for (let i = 0; i < 17; i++) at(30 + rnd() * 196, 30 + rnd() * 196, rnd() * 6.3, () => { const tone = 0.7 + rnd() * 0.3, R = 26 + rnd() * 10; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, -Math.PI / 2 - 0.85, -Math.PI / 2 + 0.85); g.closePath(); g.fillStyle = shade('#ffffff', tone); g.fill(); g.strokeStyle = shade('#ffffff', tone * 0.7); g.lineWidth = 0.8; for (let k = -3; k <= 3; k++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.sin(k * 0.24) * R, -Math.cos(k * 0.24) * R); g.stroke(); } });
+    const rm = mulberry32(909);
+    const PAL = ['#e2b93b', '#d9a92e', '#ebc950', '#cf9e2a', '#e6c445', '#d4b040', '#c79630', '#e9bd3f'].map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]);
+    const rgb = (c, k) => `rgb(${Math.min(255, c[0] * k) | 0},${Math.min(255, c[1] * k) | 0},${Math.min(255, c[2] * k) | 0})`;
+    const bend = (rm() - 0.5) * 36;
+    const axis = (t) => [128 + bend * 2 * t * (1 - t), 252 - 214 * t];
+    g.strokeStyle = '#6f6253'; g.lineCap = 'round'; g.lineWidth = 2.6;
+    g.beginPath(); g.moveTo(...axis(0)); for (let t = 0.1; t <= 0.96; t += 0.1) g.lineTo(...axis(t)); g.stroke();
+    const fans = [];
+    for (let k = 0; k < 11; k++) {                                     // spurs, alternating sides
+      const t = 0.14 + k * 0.078 + (rm() - 0.5) * 0.03, [sx, sy] = axis(t), side = k % 2 ? 1 : -1;
+      const n = 3 + Math.floor(rm() * 4), base = -Math.PI / 2 + side * (0.55 + rm() * 0.35);
+      for (let j = 0; j < n; j++) {
+        const a = base + (j - (n - 1) / 2) * (0.42 + rm() * 0.2) + (rm() - 0.5) * 0.25;
+        const R = (19 + rm() * 10) * (1.05 - 0.3 * t), stem = 12 + rm() * 9;
+        const x = sx + Math.cos(a) * stem, y = sy + Math.sin(a) * stem;
+        if (Math.hypot(x - 128, y - 128) + R < 122) fans.push([sx, sy, x, y, a, R, rm(), PAL[Math.floor(rm() * PAL.length)]]);
+      }
+    }
+    fans.sort((p, q) => p[6] - q[6]);                                  // back first
+    for (const [sx, sy, x, y, a, R, depth, col] of fans) {
+      const k = 0.74 + 0.3 * depth, spread = 0.86 + depth * 0.14;
+      g.strokeStyle = rgb([120, 100, 60], k); g.lineWidth = 1.2; g.beginPath(); g.moveTo(sx, sy); g.lineTo(x, y); g.stroke();
+      g.save(); g.translate(x, y); g.rotate(a + Math.PI / 2);
+      g.beginPath(); g.moveTo(0, 0);                                   // the fan: two lobes with a shallow notch
+      for (let i = 0; i <= 16; i++) {
+        const u = -1 + i / 8, ang = u * spread, r = R * (1 - 0.15 * Math.exp(-((u / 0.13) ** 2))) * (1 - 0.08 * Math.abs(u) ** 3);
+        g.lineTo(Math.sin(ang) * r, -Math.cos(ang) * r);
+      }
+      g.closePath();
+      const gr = g.createRadialGradient(0, 0, R * 0.08, 0, 0, R);
+      gr.addColorStop(0, rgb(col, k * 0.62)); gr.addColorStop(0.55, rgb(col, k * 0.95)); gr.addColorStop(1, rgb(col, k * 1.08));
+      g.fillStyle = gr; g.fill();
+      g.strokeStyle = rgb(col, k * 0.78); g.lineWidth = 0.7;           // veins
+      for (let v = -3; v <= 3; v++) { const ang = v * spread * 0.27; g.beginPath(); g.moveTo(0, -2); g.lineTo(Math.sin(ang) * R * 0.9, -Math.cos(ang) * R * 0.9); g.stroke(); }
+      g.restore();
+    }
   });
+  for (let i = 0; i < 85; i++) rnd();   // what the old ginkgo cell drew from the shared sequence
   // 10 twig: many small leaves along thin stems
   cell(CELL.twig, () => {
     for (let s = 0; s < 6; s++) {

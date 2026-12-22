@@ -1,33 +1,43 @@
-// The red show tree ("Maple Tree (S)" in the as-built legend), from the Blender model in tools/red_tree.
-// Its front was fitted to a photo of one of these trees (20 Dec 2026); its back and top, which no photo
-// shows, are inferred. Sizes are estimates: about 4.6 m above the planter soil, crown about 3 m across.
-// The crown is plumes of small red florets (atlas cell CELL.maple) on thin branches. Three variants, each
-// tree turned and sometimes mirrored, so neighbouring trees differ.
+// The show trees modelled in Blender from site photos (20 Dec 2026): their fronts were fitted to a photo of
+// one tree each; backs and tops, which no photo shows, are inferred; sizes are estimates.
+//   maple ("Maple Tree (S)" in the as-built legend), tools/red_tree: the red tree, about 4.6 m above the
+//     planter soil, crown about 3 m across, plumes of small red florets (atlas cell CELL.maple);
+//   ginkgo (the as-built's 6-8 m class), tools/yellow_tree: the yellow tree, about 8 m above the soil, a clear
+//     grey trunk to about 3.3 m, crown about 4.5 m across, sprays of golden fan leaves (CELL.ginkgo).
+// Three variants of each, every tree turned and sometimes mirrored, so neighbouring trees differ.
 import * as THREE from 'three';
 import { SOIL_TOP, wx, wz } from './const.js';
 import { CELL } from './tex.js';
 import { mulberry32 } from './geo.js';
 import RT from '../data/red_tree.js';
+import YT from '../data/yellow_tree.js';
 
-const BARK = new THREE.Color('#9a846f');        // pale grey-brown bark (photos: shade #5b4335, sun #937360-#dbba9e)
+const KINDS = {
+  // pale grey-brown bark (photos: shade #5b4335, sun #937360-#dbba9e)
+  maple: { data: RT, bark: new THREE.Color('#9a846f'), cell: CELL.maple, c0: 1.0, c1: 1.25, liteR: 90, liteEvery: 1, liteGrow: 1.08, thin: 4 },
+  // grey bark (photo: shade #41312a, sun #857264); golden leaves
+  // afar: no twigs, every second spray card a third larger (20 trees, each about 8 m tall); thin branches
+  // with three sides, hidden by the leaves anyway
+  ginkgo: { data: YT, bark: new THREE.Color('#8e8276'), cell: CELL.ginkgo, c0: 1.05, c1: 1.32, liteR: 1e9, liteEvery: 2, liteGrow: 1.35, thin: 3 },
+};
 const woodCache = new Map();
 
-// Joined tubes for every branch of variant vi, in the tree's own frame. lite: thin branches left out and
-// fewer sides, for trees seen from afar.
-function woodGeometry(vi, lite) {
-  const key = vi + (lite ? 'l' : 'f');
+// Joined tubes for every branch of variant vi of a kind, in the tree's own frame. lite: thin branches left out
+// and fewer sides, for trees seen from afar.
+function woodGeometry(K, kind, vi, lite) {
+  const key = kind + vi + (lite ? 'l' : 'f');
   if (woodCache.has(key)) return woodCache.get(key);
   const pos = [], nor = [], uv = [], idx = [];
   const P = [], N = new THREE.Vector3(), T = new THREE.Vector3(), Tp = new THREE.Vector3(), Bv = new THREE.Vector3(), ax = new THREE.Vector3();
-  for (const b of RT.variants[vi].wood) {
-    if (lite && (b.l >= 3 || (b.l === 2 && b.p[3] < 90))) continue;   // afar: only branches 9 mm and thicker
+  for (const b of K.data.variants[vi].wood) {
+    if (lite && (b.l >= 3 || (b.l === 2 && b.p[3] < K.liteR))) continue;   // afar: only the thicker branches
     const all = b.p.length / 4, every = lite && b.l >= 2 ? 2 : 1;
     const pick = [];
     for (let i = 0; i < all; i += every) pick.push(i);
     if (pick[pick.length - 1] !== all - 1) pick.push(all - 1);
     const n = pick.length;
     if (n < 2) continue;
-    const segs = b.l === 0 ? 9 : b.l === 1 ? (lite ? 5 : 7) : (lite ? 3 : 4);
+    const segs = b.l === 0 ? (b.p[3] > 1500 && !lite ? 12 : 9) : b.l === 1 ? (lite ? 5 : 7) : (lite ? 3 : K.thin);
     P.length = 0;
     for (const i of pick) P.push(new THREE.Vector3(b.p[i * 4] / 100, b.p[i * 4 + 1] / 100, b.p[i * 4 + 2] / 100));
     const base = pos.length / 3;
@@ -73,34 +83,37 @@ function woodGeometry(vi, lite) {
 
 // B: {wood: MeshBatch, leaves: QuadBatch}. opts.lite: lighter wood and single cards, for trees seen from afar.
 // Returns the crown sphere for picking, like addTree.
-export function addRedTree(t, idx, B, opts = {}) {
+export const SHOW_TREES = Object.keys(KINDS);
+export function addShowTree(t, idx, B, opts = {}) {
+  const K = KINDS[t.type];
   const rnd = mulberry32(7919 * (idx + 3));
-  const vi = idx % RT.variants.length, V = RT.variants[vi];
+  const vi = idx % K.data.variants.length, V = K.data.variants[vi];
   const yaw = rnd() * Math.PI * 2, mir = rnd() < 0.5 ? -1 : 1, k = 0.95 + rnd() * 0.1;
   const base = new THREE.Vector3(wx(t.p[0]), SOIL_TOP, wz(t.p[1]));
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-  B.wood.add(woodGeometry(vi, !!opts.lite), new THREE.Matrix4().compose(base, q, new THREE.Vector3(k * mir, k, k)), BARK);
+  B.wood.add(woodGeometry(K, t.type, vi, !!opts.lite), new THREE.Matrix4().compose(base, q, new THREE.Vector3(k * mir, k, k)), K.bark);
   // plume cards: mirror x, scale, turn about the trunk, move to the tree's place
   const cy = Math.cos(yaw), sy = Math.sin(yaw);
   const pt = (x, y, z) => { x *= mir * k; y *= k; z *= k; return [base.x + x * cy + z * sy, base.y + y, base.z - x * sy + z * cy]; };
   const vec = (x, y, z) => { x *= mir; const X = x * cy + z * sy, Z = -x * sy + z * cy, l = Math.hypot(X, y, Z) || 1; return [X / l, y / l, Z / l]; };
   const C = V.cards, L = B.leaves;
-  for (let i = 0; i < C.length; i += 14) {
+  for (let i = 0, step = opts.lite ? 14 * K.liteEvery : 14; i < C.length; i += step) {
     const c = [C[i] / 100, C[i + 1] / 100, C[i + 2] / 100];
     const n = [C[i + 3] / 100, C[i + 4] / 100, C[i + 5] / 100], u = [C[i + 6] / 100, C[i + 7] / 100, C[i + 8] / 100];
     const h = C[i + 9] / 100, sn = vec(C[i + 10] / 100, C[i + 11] / 100, C[i + 12] / 100), tint = C[i + 13] / 100;
-    const c1 = [tint * 1.25, tint * 1.25, tint * 1.25], c0 = [tint * 1.0, tint * 1.0, tint * 1.0];   // page light: matched to the photo's reds
+    const c1 = [tint * K.c1, tint * K.c1, tint * K.c1], c0 = [tint * K.c0, tint * K.c0, tint * K.c0];   // page light: matched to the photos
     const quad = (nn, hh, flip) => {
       let sx = u[1] * nn[2] - u[2] * nn[1], sy2 = u[2] * nn[0] - u[0] * nn[2], sz = u[0] * nn[1] - u[1] * nn[0];
       const l = Math.hypot(sx, sy2, sz) || 1; sx /= l; sy2 /= l; sz /= l;
       if (flip) { sx = -sx; sy2 = -sy2; sz = -sz; }
       const mx = c[0] + u[0] * hh * 0.55, my = c[1] + u[1] * hh * 0.55, mz = c[2] + u[2] * hh * 0.55;
       const corner = (a, b) => pt(mx + sx * a * hh + u[0] * b * hh, my + sy2 * a * hh + u[1] * b * hh, mz + sz * a * hh + u[2] * b * hh);
-      L.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), sn, CELL.maple, c0, c1);
+      L.quad(corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1), sn, K.cell, c0, c1);
     };
-    quad(n, opts.lite ? h * 1.08 : h, false);
+    quad(n, opts.lite ? h * K.liteGrow : h, false);
     if (!opts.lite) quad([u[1] * n[2] - u[2] * n[1], u[2] * n[0] - u[0] * n[2], u[0] * n[1] - u[1] * n[0]], h * 0.92, true);
   }
   const top = V.top * k, R = V.crown_radius * k;
   return { c: new THREE.Vector3(base.x, base.y + top * 0.55, base.z), r: Math.max(R * 0.85, top * 0.45), H: top, R };
 }
+export const addRedTree = addShowTree;
