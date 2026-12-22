@@ -6,7 +6,11 @@
 //     grey trunk to about 3.3 m, crown about 4.5 m across, sprays of golden fan leaves (CELL.ginkgo);
 //   cassia (taken to be the as-built's "Cassia Flowering Tree (L)"), tools/cassia_tree: the orange-trunk tree, about
 //     10.3 m above the soil, a smooth salmon trunk forking at about 4 m into four upright stems, clumps of small
-//     grey-green leaflets (CELL.cassia) and a few yellow flower clusters at shoot tips (CELL.tiny).
+//     grey-green leaflets (CELL.cassia) and a few yellow flower clusters at shoot tips (CELL.tiny);
+//   ficus_s and ficus_m (taken to be the as-built's two "Ficus" classes, 4-6 m and 6-8 m), tools/ficus_tree: the green
+//     tree of P12, about 6 m above the soil as photographed, a grey-brown twin trunk forking at about 3.3 m into
+//     upright limbs, some ending in bare pale cut sticks, clumps of small pointed glossy grey-green leaves
+//     (CELL.ficus); drawn at 0.92 (ficus_s, about 5.5 m) and 1.2 times (ficus_m, about 7.2 m) that size.
 // Three variants of each, every tree turned and sometimes mirrored, so neighbouring trees differ.
 import * as THREE from 'three';
 import { SOIL_TOP, wx, wz, lin } from './const.js';
@@ -15,6 +19,7 @@ import { mulberry32 } from './geo.js';
 import RT from '../data/red_tree.js';
 import YT from '../data/yellow_tree.js';
 import CT from '../data/cassia_tree.js';
+import FT from '../data/ficus_tree.js';
 
 const KINDS = {
   // pale grey-brown bark (photos: shade #5b4335, sun #937360-#dbba9e)
@@ -29,19 +34,26 @@ const KINDS = {
   // (17 trees, each about 10 m tall; only the one in P01 is ever drawn near)
   cassia: { data: CT, bark: new THREE.Color('#b27458'), cell: CELL.cassia, c0: 1.4, c1: 1.55, liteR: 1e9, liteEvery: 2, liteGrow: 0.85, fullEvery: 2, fullGrow: 0.85, thin: 3,
             flowerCell: CELL.tiny, flower0: lin('#dfa51b'), flower1: lin('#f6cf45'), flowerSize: 0.07 },
+  // pale grey-brown bark (photo: #84806b on average, shade #3b3d33, sun #aeafa1) and paler bare cut sticks (photo: mid
+  // #967d74, sun #ebd5bc): both brighter than the shared bark map allows, so linear values above 1 (they multiply it);
+  // grey clumps (CELL.ficus) tinted grey-green: from the photo's camera the page leaves measure #5f6c63 mid, as the photo.
+  // Afar: no twigs, every second point of the limbs, every second card a third larger (41 of the 47 trees)
+  ficus_s: { data: FT, sc: 0.92, bark: new THREE.Color(1.05, 0.97, 0.78), cut: new THREE.Color(2.0, 1.75, 1.45), cell: CELL.ficus, col: lin('#a3b098'), c0: 0.9, c1: 1.1,
+             liteR: 1e9, liteEvery: 2, liteGrow: 1.3, liteWood: 2, thin: 3 },
 };
+KINDS.ficus_m = { ...KINDS.ficus_s, sc: 1.2 };
 const woodCache = new Map();
 
 // Joined tubes for every branch of variant vi of a kind, in the tree's own frame. lite: thin branches left out
 // and fewer sides, for trees seen from afar.
 function woodGeometry(K, kind, vi, lite) {
-  const key = kind + vi + (lite ? 'l' : 'f');
+  const key = (K.data === FT ? 'ficus' : kind) + vi + (lite ? 'l' : 'f');
   if (woodCache.has(key)) return woodCache.get(key);
-  const pos = [], nor = [], uv = [], idx = [];
+  const pos = [], nor = [], uv = [], idx = [], col = K.cut ? [] : null;
   const P = [], N = new THREE.Vector3(), T = new THREE.Vector3(), Tp = new THREE.Vector3(), Bv = new THREE.Vector3(), ax = new THREE.Vector3();
   for (const b of K.data.variants[vi].wood) {
     if (lite && (b.l >= 3 || (b.l === 2 && b.p[3] < K.liteR))) continue;   // afar: only the thicker branches
-    const all = b.p.length / 4, every = lite && b.l >= 2 ? 2 : 1;
+    const all = b.p.length / 4, every = lite && (b.l >= 2 || K.liteWood) ? 2 : 1;
     const pick = [];
     for (let i = 0; i < all; i += every) pick.push(i);
     if (pick[pick.length - 1] !== all - 1) pick.push(all - 1);
@@ -51,7 +63,8 @@ function woodGeometry(K, kind, vi, lite) {
     P.length = 0;
     for (const i of pick) P.push(new THREE.Vector3(b.p[i * 4] / 100, b.p[i * 4 + 1] / 100, b.p[i * 4 + 2] / 100));
     const base = pos.length / 3;
-    let s = 0;
+    let s = 0, len = 0;
+    if (col) for (let i = 1; i < n; i++) len += P[i].distanceTo(P[i - 1]);
     for (let i = 0; i < n; i++) {
       if (i === 0) T.subVectors(P[1], P[0]); else if (i === n - 1) T.subVectors(P[i], P[i - 1]); else T.subVectors(P[i + 1], P[i - 1]);
       T.normalize();
@@ -70,6 +83,7 @@ function woodGeometry(K, kind, vi, lite) {
         const a = (j / segs) * Math.PI * 2, c = Math.cos(a), sn = Math.sin(a);
         const nx = N.x * c + Bv.x * sn, ny = N.y * c + Bv.y * sn, nz = N.z * c + Bv.z * sn;
         pos.push(P[i].x + nx * r, P[i].y + ny * r, P[i].z + nz * r); nor.push(nx, ny, nz); uv.push(j / segs, s / 1.1);
+        if (col) { const c = b.b !== undefined && s >= b.b * len ? K.cut : K.bark; col.push(c.r, c.g, c.b); }
       }
       Tp.copy(T);
     }
@@ -80,12 +94,14 @@ function woodGeometry(K, kind, vi, lite) {
     const tip = pos.length / 3, last = base + (n - 1) * (segs + 1);     // close the end with a point
     const e = P[n - 1].clone().addScaledVector(T, b.p[(all - 1) * 4 + 3] / 10000 * 1.5);
     pos.push(e.x, e.y, e.z); nor.push(T.x, T.y, T.z); uv.push(0.5, s / 1.1 + 0.02);
+    if (col) { const c = b.b !== undefined ? K.cut : K.bark; col.push(c.r, c.g, c.b); }
     for (let j = 0; j < segs; j++) idx.push(last + j, last + j + 1, tip);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   g.setIndex(pos.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(idx, 1) : new THREE.Uint16BufferAttribute(idx, 1));
   woodCache.set(key, g);
   return g;
@@ -98,10 +114,10 @@ export function addShowTree(t, idx, B, opts = {}) {
   const K = KINDS[t.type];
   const rnd = mulberry32(7919 * (idx + 3));
   const vi = idx % K.data.variants.length, V = K.data.variants[vi];
-  const yaw = rnd() * Math.PI * 2, mir = rnd() < 0.5 ? -1 : 1, k = 0.95 + rnd() * 0.1;
+  const yaw = rnd() * Math.PI * 2, mir = rnd() < 0.5 ? -1 : 1, k = (0.95 + rnd() * 0.1) * (K.sc || 1);
   const base = new THREE.Vector3(wx(t.p[0]), SOIL_TOP, wz(t.p[1]));
   const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-  B.wood.add(woodGeometry(K, t.type, vi, !!opts.lite), new THREE.Matrix4().compose(base, q, new THREE.Vector3(k * mir, k, k)), K.bark);
+  B.wood.add(woodGeometry(K, t.type, vi, !!opts.lite), new THREE.Matrix4().compose(base, q, new THREE.Vector3(k * mir, k, k)), K.cut ? null : K.bark);
   // plume cards: mirror x, scale, turn about the trunk, move to the tree's place
   const cy = Math.cos(yaw), sy = Math.sin(yaw);
   const pt = (x, y, z) => { x *= mir * k; y *= k; z *= k; return [base.x + x * cy + z * sy, base.y + y, base.z - x * sy + z * cy]; };
@@ -112,7 +128,8 @@ export function addShowTree(t, idx, B, opts = {}) {
     const c = [C[i] / 100, C[i + 1] / 100, C[i + 2] / 100];
     const n = [C[i + 3] / 100, C[i + 4] / 100, C[i + 5] / 100], u = [C[i + 6] / 100, C[i + 7] / 100, C[i + 8] / 100];
     const h = C[i + 9] / 100, sn = vec(C[i + 10] / 100, C[i + 11] / 100, C[i + 12] / 100), tint = C[i + 13] / 100;
-    const c1 = [tint * K.c1, tint * K.c1, tint * K.c1], c0 = [tint * K.c0, tint * K.c0, tint * K.c0];   // page light: matched to the photos
+    const cc = K.col || [1, 1, 1];      // page light: matched to the photos
+    const c1 = [cc[0] * tint * K.c1, cc[1] * tint * K.c1, cc[2] * tint * K.c1], c0 = [cc[0] * tint * K.c0, cc[1] * tint * K.c0, cc[2] * tint * K.c0];
     const quad = (nn, hh, flip) => {
       let sx = u[1] * nn[2] - u[2] * nn[1], sy2 = u[2] * nn[0] - u[0] * nn[2], sz = u[0] * nn[1] - u[1] * nn[0];
       const l = Math.hypot(sx, sy2, sz) || 1; sx /= l; sy2 /= l; sz /= l;

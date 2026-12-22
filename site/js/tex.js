@@ -288,7 +288,7 @@ export function streaks() {
 
 /* ---------- flora atlas: 4 x 4 cells, light-valued so vertex colours tint them ---------- */
 // maple: the red show tree's florets (its legend name is Maple Tree (S))
-export const CELL = { vine: 0, leaf: 1, rose: 2, roseSide: 3, petunia: 4, pompon: 5, daisy: 6, grass: 7, maple: 8, ginkgo: 9, twig: 10, trail: 11, spike: 12, tiny: 13, cassia: 14, blob: 15 };
+export const CELL = { vine: 0, leaf: 1, rose: 2, roseSide: 3, petunia: 4, pompon: 5, daisy: 6, grass: 7, maple: 8, ginkgo: 9, ficus: 10, trail: 11, spike: 12, tiny: 13, cassia: 14, blob: 15 };
 
 export function floraAtlas() {
   const C = 256, S = C * 4, cv = canvas(S, S), g = cv.getContext('2d');
@@ -450,13 +450,45 @@ export function floraAtlas() {
     }
   });
   for (let i = 0; i < 85; i++) rnd();   // what the old ginkgo cell drew from the shared sequence
-  // 10 twig: many small leaves along thin stems
-  cell(CELL.twig, () => {
-    for (let s = 0; s < 6; s++) {
-      const x0 = 30 + rnd() * 196, y0 = 30 + rnd() * 196, a = rnd() * 6.3, len = 90 + rnd() * 70;
-      at(x0, y0, a, () => { g.strokeStyle = shade('#ffffff', 0.45); g.lineWidth = 1.4; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -len); g.stroke(); for (let k = 0; k < 9; k++) at(0, -len * (k + 0.5) / 9, (k % 2 ? 1 : -1) * (0.9 + rnd() * 0.3), () => leaf(24 + rnd() * 8, 8 + rnd() * 3, 0.66 + rnd() * 0.34)); });
+  // 10 the green show tree (ficus): a clump of small pointed oval leaves, 6-8 cm on the card's scale, alternate along
+  // four thin stems that leave the twig at the lower middle, with shaded leaves behind; grey, the tree tints it.
+  // A clump, not a thin spray: thin sprays turn to dust beyond about 25 m. The birch borrows it until it is modelled.
+  cell(CELL.ficus, () => {
+    const rm = mulberry32(1010);      // its own sequence: the cells after it keep their drawing
+    const sh = (k) => { const v = Math.max(0, Math.min(255, 255 * k)) | 0; return `rgb(${v},${v},${v})`; };
+    const blade = (len, wid, tone, flip) => {         // stalk at (0,0), tip at (0,-len), glossy along one side
+      g.beginPath(); g.moveTo(0, 0);
+      g.bezierCurveTo(-wid * 0.95, -len * 0.1, -wid * 1.08, -len * 0.62, 0, -len);
+      g.bezierCurveTo(wid * 1.08, -len * 0.62, wid * 0.95, -len * 0.1, 0, 0);
+      const gr = g.createLinearGradient(-wid, 0, wid, 0);
+      gr.addColorStop(0, sh(tone * (flip ? 0.72 : 0.9))); gr.addColorStop(0.5, sh(tone)); gr.addColorStop(1, sh(tone * (flip ? 0.9 : 0.7)));
+      g.fillStyle = gr; g.fill();
+      g.strokeStyle = sh(tone * 0.62); g.lineWidth = 1.1; g.beginPath(); g.moveTo(0, -1); g.lineTo(0, -len * 0.88); g.stroke();
+    };
+    const B = [128, 206], stems = [];
+    for (const [a0, L0] of [[-0.85, 120], [-0.12, 158], [0.62, 132], [1.25, 96]]) {
+      const a = a0 + (rm() - 0.5) * 0.25, L = L0 * (0.9 + rm() * 0.2), bend = (rm() - 0.5) * 0.5, pts = [];
+      for (let i = 0; i <= 8; i++) { const t = i / 8, aa = a + bend * t; pts.push([B[0] + Math.sin(a) * L * t + Math.sin(aa) * 6 * t, B[1] - Math.cos(a) * L * t * (1 - 0.1 * t)]); }
+      stems.push({ a, pts });
     }
+    for (let k = 0; k < 17; k++) {                    // behind, in shade
+      const s = stems[Math.floor(rm() * stems.length)], t = 0.25 + rm() * 0.7, p = s.pts[Math.round(t * 8)];
+      at(p[0] + (rm() - 0.5) * 16, p[1] + (rm() - 0.5) * 16, s.a + (rm() < 0.5 ? -1 : 1) * (0.6 + rm() * 0.7), () => { const len = 40 + rm() * 12; blade(len, len * 0.24, 0.42 + rm() * 0.18, rm() < 0.5); });
+    }
+    g.lineCap = 'round';
+    for (const s of stems) { g.strokeStyle = sh(0.36); g.lineWidth = 2.2; g.beginPath(); g.moveTo(...s.pts[0]); for (const p of s.pts) g.lineTo(...p); g.stroke(); }
+    for (const s of stems) {                          // in front: alternate leaves and one at the tip
+      const n = 6 + Math.floor(rm() * 3);
+      for (let k = 0; k < n; k++) {
+        const t = 0.2 + 0.78 * (k + 0.5) / n, p = s.pts[Math.min(8, Math.round(t * 8))], sg = k % 2 ? 1 : -1;
+        at(p[0], p[1], s.a + sg * (0.75 + rm() * 0.35), () => { const len = (44 + rm() * 12) * (1 - 0.18 * t); blade(len, len * 0.235, 0.66 + rm() * 0.34, sg > 0); });
+      }
+      const e = s.pts[8];
+      at(e[0], e[1], s.a + (rm() - 0.5) * 0.3, () => { const len = 40 + rm() * 8; blade(len, len * 0.235, 0.75 + rm() * 0.25, rm() < 0.5); });
+    }
+    for (const sg of [-1, 1]) at(B[0] + sg * 8, B[1] - 4, Math.PI + sg * (0.7 + rm() * 0.4), () => { const len = 38 + rm() * 8; blade(len, len * 0.235, 0.5 + rm() * 0.2, sg > 0); });
   });
+  for (let i = 0; i < 240; i++) rnd();   // what the old twig cell drew from the shared sequence
   // 11 trail: a hanging strand, pivot at the top centre
   cell(CELL.trail, () => {
     for (let s = -1; s <= 1; s++) { let x = 128 + s * 46, y = 6; for (let k = 0; k < 8; k++) { x += (rnd() - 0.5) * 22; y += 29; at(x, y, Math.PI + (k % 2 ? 0.8 : -0.8) + (rnd() - 0.5) * 0.4, () => leaf(42, 17, 0.68 + rnd() * 0.32, 1)); } }

@@ -1,0 +1,28 @@
+{
+ "photo": "upload ba9068be, crop (0, 40, 330, 760) of 900 x 1600",
+ "crop": [
+  0,
+  40,
+  330,
+  760
+ ],
+ "f_px": 866.0,
+ "cx": 450.0,
+ "cy": 800.0,
+ "pitch_deg": 7.2,
+ "roll_deg": 3.5,
+ "position": [
+  3.788,
+  -8.591,
+  0.796
+ ],
+ "top_px": [
+  136.0,
+  93.0
+ ],
+ "base_px": [
+  72.0,
+  748.0
+ ],
+ "note": "tree soil = z 0 at the front trunk; y away from the camera; estimates +-25%"
+}
