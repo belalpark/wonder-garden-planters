@@ -10,7 +10,7 @@ import { opened, closed } from './back.js';
 
 export const TOUR_PLANTER = 'P01';
 
-const WATER = { src: 'img/photos/water.webp', w: 760, h: 844, cap: { ar: 'الري في الموقع', en: 'Watering on site' }, alt: { ar: 'عامل يرش الماء بخرطوم برأس رش على حوض فيه عشب وزهور بيضاء، وغطاء الجدار مبتل، وعلى الصورة ختم التاريخ والوقت.', en: 'A worker watering a planter of grass and white flowers with a hose and shower head; the wall cap is wet; the photo carries a date and time stamp.' } };
+const WATER = { src: 'img/photos/water.webp', w: 760, h: 874, cap: { ar: 'الري في الموقع', en: 'Watering on site' }, alt: { ar: 'عامل يرش الماء بخرطوم برأس رش على حوض فيه عشب وزهور بيضاء، وغطاء الجدار مبتل، وعلى الصورة ختم التاريخ والوقت.', en: 'A worker watering a planter of grass and white flowers with a hose and shower head; the wall cap is wet; the photo carries a date and time stamp.' } };
 const photoOf = (k) => { if (k === 'water') return WATER; const L = LAYERS.find((x) => x.key === k); return L && { src: L.photo, w: L.w, h: L.h, alt: L.alt, cap: L.name }; };
 
 // Top to bottom. hi: layers lit in the section. at: where the point sits on the chosen run of wall
