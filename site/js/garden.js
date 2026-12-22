@@ -321,9 +321,11 @@ export function buildGarden(kits, M, opts = {}) {
     site.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m, DROP); });
     scene.add(site.group); garden.site = site;
     // people, and the clock that runs them and the rides
-    const life = buildLife(fair, { small: !!opts.small });
+    const life = await buildLife(fair, { small: !!opts.small });
     life.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m, DROP); });
     scene.add(life.group); garden.life = life;
+    const size = new THREE.Vector2();
+    scene.onBeforeRender = (r, sc, cam) => { r.getDrawingBufferSize(size); life.view(cam, size.x, size.y); };
     return whole;
   })());
   return garden;

@@ -51,6 +51,7 @@ node test/mobile/stress.test.mjs 20        # 20 قارئاً مستعجلاً ب
 - `site/js/layers.js` قسم «استعراض الطبقات»: نصوص كل طبقة وصورتها من الموقع، و`site/data/layers-map.js` خريطة تحدد أي طبقة تحت المؤشر في صورة المنظور.
 - `site/img/photos/` صور الموقع مقصوصة بلا أشخاص ولا وجوه ولا لوحات (`tools/crop_photos.py`). صور التربة والحصى والجدار والماسورة والأسفلت اختارتها AITCO لأرقام هذه الطبقات.
 - `tools/layers_render.py` صورة الطبقات في Blender (Cycles) وصورة ألوان مسطحة لكل طبقة، و`tools/layers_map.py` يحوّل الثانية إلى `layers-map.js`، و`tools/bake_sky.py` خريطة ضوء السماء على الأرض.
+- `tools/people/` الزوار: ثمانية أشخاص مخترعين بلا شبه لأحد، يُبنون في Blender (`build_people.py`: الجسم والمشية ومحاكاة قماش الملابس) ثم يحوّلهم `web_data.py` إلى `site/data/people.js` و`site/img/people.webp`. شكل الجسم من بيانات MakeHuman/MPFB2 ‏(CC0). ترسمهم `site/js/people.js` وتحركهم `site/js/life.js`.
 
 ## التشغيل على جهازك
 
