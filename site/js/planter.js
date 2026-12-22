@@ -172,5 +172,5 @@ export function planterMeshes(geo, M, extra) {
   const mulch = new THREE.Mesh(geo.bed, extra.mulch); mulch.receiveShadow = true; mulch.renderOrder = 1;
   const contact = new THREE.Mesh(geo.contact, extra.contact); contact.renderOrder = 2;
   grp.add(bl, cap, joints, bed, mulch, contact);
-  return { grp, blocks: bl, cap, bed, mulch, contact };
+  return { grp, blocks: bl, cap, joints, bed, mulch, contact };
 }

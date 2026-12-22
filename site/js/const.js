@@ -11,6 +11,8 @@ export const WALL_T = 0.38;      // outer to inner wall line, measured in the dr
 export const BLOCK_L = 0.40;
 export const GRAVEL = 0.70;      // site engineer: 70 cm gravel
 export const SOIL_TOP = 1.085;   // 40 cm soil on the gravel, flush with the cap (photos)
+// Trial (belal, 23-12-2026): planters whose wall is the one modelled in Blender from the site photos (wallmodel.js)
+export const WALL_MODEL = ['P04'];
 export const ORIGIN = [-102.5, -82];
 
 export const wx = (px) => px - ORIGIN[0];

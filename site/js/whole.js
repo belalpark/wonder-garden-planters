@@ -12,6 +12,7 @@ import { makeDesign, paletteFor, MID_BLOOM, GREEN } from './flora.js';
 import { addTree } from './tree.js';
 import { addPole, addSupportLite } from './props.js';
 import { planterMeshes, hullGeom, contactGeom } from './planter.js';
+import { wallModelGeometry, loadWallMaterial, dropOf } from './wallmodel.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const OTHERS = G.planters.map((p, idx) => ({ p, idx })).filter((o) => !G.featured.includes(o.p.id));
@@ -161,6 +162,9 @@ const pause = () => new Promise((r) => setTimeout(r, 0));
 // H: { M, makeKit, kitMaterials, buildSupports, small }
 export async function buildWhole(H) {
   const { M } = H, T = M.T;
+  // the modelled wall needs its pictures; without them the planter keeps the drawn wall and its height
+  const wallMat = await loadWallMaterial().catch(() => null);
+  const modelled = (id) => (wallMat && dropOf(id) > 0), drop = (id) => (modelled(id) ? dropOf(id) : 0), far = {};
   const group = new THREE.Group(); group.name = 'whole';
   // atlas layout for the painted beds
   const rects = OTHERS.map(({ p }) => {
@@ -185,12 +189,16 @@ export async function buildWhole(H) {
     const field = planterField(pl.outer, pl.inners, 1, 8);
     const design = makeDesign(pl, field, trees.map((ti) => G.trees[ti]), keepOut);
     paintBed(img.data, rect, pl, design, field);
-    wall.add(wallGeom(pl), idx); cap.add(capGeom(pl), idx); bed.add(bedGeom(pl, rect, AH), idx); contact.add(contactGeom(pl), idx);
+    const dy = -drop(pl.id), low = (g) => (dy ? g.translate(0, dy, 0) : g);
+    if (modelled(pl.id)) {
+      const m = far[pl.id] = new THREE.Mesh(wallModelGeometry(pl, 0), wallMat); m.castShadow = m.receiveShadow = true; group.add(m);
+    } else { wall.add(wallGeom(pl), idx); cap.add(capGeom(pl), idx); }
+    bed.add(low(bedGeom(pl, rect, AH)), idx); contact.add(contactGeom(pl), idx);
     const B = { metal: new MeshBatch(), clay: new MeshBatch() };
     for (const o of supports) addSupportLite(o.s, o.i, B);
-    if (!B.metal.empty()) metal.add(B.metal.build(), idx);
-    if (!B.clay.empty()) clay.add(B.clay.build(), idx);
-    const hull = new THREE.Mesh(hullGeom(pl, COURSE * COURSES + 0.6), hullMat); hull.userData.id = pl.id; pick.push(hull);
+    if (!B.metal.empty()) metal.add(low(B.metal.build()), idx);
+    if (!B.clay.empty()) clay.add(low(B.clay.build()), idx);
+    const hull = new THREE.Mesh(hullGeom(pl, COURSE * COURSES + 0.6 + dy), hullMat); hull.userData.id = pl.id; pick.push(hull);
     const bb = bbox(pl.outer), cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
     items.push({ id: pl.id, idx, c: V(wx(cx), 1, wz(cy)), r: Math.hypot(bb[2] - bb[0], bb[3] - bb[1]) / 2, near: null, d: Infinity });
     if (++n % 6 === 0) await pause();
@@ -215,32 +223,39 @@ export async function buildWhole(H) {
   await pause();
 
   // trees of the other planters
-  const TB = { wood: new MeshBatch(), birch: new MeshBatch(), metal: new MeshBatch(), leaves: new QuadBatch() };
-  for (const { p: pl } of OTHERS) for (const ti of uniqueTrees(pl)) {
-    const t = addTree(G.trees[ti], ti, TB, { lite: true });     // seen from afar: the red trees' lighter form
-    const s = new THREE.Mesh(new THREE.SphereGeometry(t.r * 0.9, 8, 6), hullMat); s.position.copy(t.c); s.updateMatrixWorld(); s.userData.id = pl.id; pick.push(s);
+  const batch = () => ({ wood: new MeshBatch(), birch: new MeshBatch(), metal: new MeshBatch(), leaves: new QuadBatch() });
+  const TB = batch(), sets = [[TB, 0]];
+  for (const { p: pl } of OTHERS) {
+    const dy = -drop(pl.id), B = dy ? batch() : TB; if (dy) sets.push([B, dy]);
+    for (const ti of uniqueTrees(pl)) {
+      const t = addTree(G.trees[ti], ti, B, { lite: true });     // seen from afar: the red trees' lighter form
+      const s = new THREE.Mesh(new THREE.SphereGeometry(t.r * 0.9, 8, 6), hullMat); s.position.copy(t.c); s.position.y += dy; s.updateMatrixWorld(); s.userData.id = pl.id; pick.push(s);
+    }
   }
   const shadowed = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; group.add(o); return o; };
-  if (!TB.wood.empty()) shadowed(TB.wood.build(), M.bark);
-  if (!TB.birch.empty()) shadowed(TB.birch.build(), M.birch);
-  if (!TB.metal.empty()) shadowed(TB.metal.build(), M.metal);
-  if (!TB.leaves.empty()) shadowed(TB.leaves.build(), M.floraFree);
+  for (const [B, dy] of sets) for (const [k, m] of [['wood', M.bark], ['birch', M.birch], ['metal', M.metal], ['leaves', M.floraFree]]) if (!B[k].empty()) shadowed(B[k].build(), m).position.y = dy;
   // lighting poles: in the other planters on the soil, outside the planters on the ground
   const PB = new MeshBatch();
   for (const p of G.poles) {
     const inside = G.planters.findIndex((pl) => pointInPoly(p.p[0], p.p[1], pl.outer));
     if (featuredIdx.has(inside)) continue;
-    addPole(p, PB, inside >= 0 ? SOIL_TOP : 0);
+    addPole(p, PB, inside >= 0 ? SOIL_TOP - drop(G.planters[inside].id) : 0);
   }
   if (!PB.empty()) shadowed(PB.build(), M.metal);
   await pause();
 
   // ---- near forms ----
   const NEAR = H.small ? 30 : 42, FAR = NEAR + 12, KEEP = H.small ? 6 : 14;
+  const setFar = (it, on) => { HIDE.value[it.idx] = on ? 0 : 1; if (far[it.id]) far[it.id].visible = on; };
   function buildNear(it) {
     const kit = H.makeKit(it.id), grp = new THREE.Group();
     const extra = H.kitMaterials(kit, M), pm = planterMeshes(kit.geo, M, extra);
     grp.add(pm.grp);
+    if (modelled(it.id)) {
+      for (const o of [pm.blocks, pm.cap, pm.joints]) pm.grp.remove(o);
+      const m = new THREE.Mesh(wallModelGeometry(kit.pl, H.small ? 2 : 1), wallMat); m.castShadow = m.receiveShadow = true; m.position.y = drop(it.id); grp.add(m);
+      pm.contact.position.y = drop(it.id); grp.position.y = -drop(it.id);      // everything but the wall stands lower
+    }
     const add = (g, m) => { if (!g) return; const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; grp.add(o); };
     add(kit.flora, M.floraFree); add(kit.solids, M.matte);
     const su = H.buildSupports(kit.supports, []);
@@ -259,12 +274,12 @@ export async function buildWhole(H) {
       if (it.near) {
         count++;
         const show = it.d < FAR;
-        if (show !== it.near.grp.visible) { it.near.grp.visible = show; HIDE.value[it.idx] = show ? 1 : 0; changed = true; }
+        if (show !== it.near.grp.visible) { it.near.grp.visible = show; setFar(it, !show); changed = true; }
         if (show) it.near.used = now;
       } else if (it.d < NEAR && it.d < wantD) { want = it; wantD = it.d; }
     }
     if (want && canBuild) {
-      want.near = buildNear(want); want.near.used = now; group.add(want.near.grp); HIDE.value[want.idx] = 1;
+      want.near = buildNear(want); want.near.used = now; group.add(want.near.grp); setFar(want, false);
       return { changed: true, pending: true };   // look again on the next frame: another planter may be waiting
     }
     if (count > KEEP) {

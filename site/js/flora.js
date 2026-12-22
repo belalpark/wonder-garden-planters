@@ -2,7 +2,7 @@
 // coordinates. The planting design is illustrative: species and colours follow the site photos
 // (sweet-potato vine over the caps, lawn, bedding flowers, roses), positions are generated.
 import * as THREE from 'three';
-import { SOIL_TOP, WALL_T, wx, wz, lin, mulc, mixc } from './const.js';
+import { SOIL_TOP, WALL_T, WALL_MODEL, wx, wz, lin, mulc, mixc } from './const.js';
 import { CELL } from './tex.js';
 import { mulberry32, hashStr, makeNoise, polyLengths, pointAt, bbox } from './geo.js';
 
@@ -102,7 +102,7 @@ export function edgeVines(q, pl, rnd, skip) {
       const dens = Math.min(1, (v - 0.4) / 0.12);
       if (rnd() < dens) q.card(base(-0.2, SOIL_TOP + 0.01), norm([N[0] * 0.92, 0.42, N[2] * 0.92]), T, 0.5 + rnd() * 0.16, 0.5 + rnd() * 0.2, CELL.vine, mulc(lo, 0.7), hi, 0.75);
       if (rnd() < 0.8) q.card(base(-0.1, SOIL_TOP + 0.01), norm([-N[0] * 0.8, 0.6, -N[2] * 0.8]), T, 0.5, 0.4 + rnd() * 0.15, CELL.vine, mulc(lo, 0.7), mulc(hi, 0.92), 0.75);
-      if (rnd() < 0.7 * dens) {
+      if (rnd() < 0.7 * dens && !WALL_MODEL.includes(pl.id)) {      // the modelled wall is shown bare, as in the photos
         const h = 0.28 + rnd() * rnd() * 0.6;
         q.card(base(WALL_T + 0.045, 1.1 - h), [N[0] * -0.05, 1, N[2] * -0.05], T, 0.36 + rnd() * 0.12, h, CELL.trail, mulc(hi, 1.05), mulc(lo, 0.9), 0.25, N);
         q.card(base(WALL_T - 0.24, 1.1), norm([N[0] * 0.8, 0.6, N[2] * 0.8]), T, 0.42, 0.34, CELL.vine, lo, hi, 0.85);
