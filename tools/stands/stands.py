@@ -590,7 +590,7 @@ def build_blend(out_blend, renders, samples, only):
         lathe(bm, [(0.0, 0.0), (0.13, 0.0), (0.15, 0.85), (0.2, 1.35), (0.19, 1.45), (0.07, 1.5), (0.1, 1.58), (0.1, 1.68), (0.06, 1.75), (0.0, 1.75)], (-7.9, -1.7, -WALL), 24, 0)
         mesh_obj('person 1.75 m', bm, ['person'])
         aim_sun(205, 32)
-        cams = {'lineup_front': camera('lineup_front', (0.4, -12.0, 1.7), (0.4, 1.3, 0.9), 24, 2400, 1200),
+        cams = {'lineup_front': camera('lineup_front', (0.0, -12.0, 1.7), (0.0, 1.3, 0.9), 22, 2400, 1200),
                 'lineup_q34': camera('lineup_q34', (7.8, -7.6, 2.9), (-0.6, 1.3, 0.9), 26, 2400, 1300)}
         if renders:
             for name, (co, wh) in cams.items():
