@@ -13,7 +13,7 @@ CROPS = {
     'wall':    ('03eac24d-d75f-4a0a-ae32-b80df9817e98', (0, 276, 709, 551)),     # below the people and signs behind
     'pipe':    ('4ce5e349-5de1-48b6-954e-12640cd96536', (0, 146, 436, 425)),     # below the people and signs behind
     'asphalt': ('efbfc08d-ffaa-44f8-80ed-5b54f4f33aa3', (0, 0, 643, 648)),       # whole photo
-    'water':   ('8a9cfd9b-2376-441f-933b-f28127e9e9c9', (300, 600, 1200, 1600)),
+    'water':   ('8a9cfd9b-2376-441f-933b-f28127e9e9c9', (330, 600, 1200, 1600)),  # starts right of the cut-off sign and the vest edge
 }
 for name, (src, box) in CROPS.items():
     if ONLY and name not in ONLY: continue

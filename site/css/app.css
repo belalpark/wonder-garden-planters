@@ -322,7 +322,7 @@ html[dir='rtl'] .track { direction: rtl; }
 .vals b { font-size: calc(48 * var(--u)); font-weight: 700; line-height: 1; color: var(--night); }
 .vals .vu { font-size: calc(17 * var(--u)); font-weight: 700; line-height: 1.25; }
 .wres .field { grid-template-columns: minmax(0, 200px) minmax(0, 1fr); }
-.field .frame { aspect-ratio: 760 / 844; }
+.field .frame { aspect-ratio: 760 / 874; }
 
 /* the closed reports */
 .ncr-box { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
