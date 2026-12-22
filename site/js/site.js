@@ -2,7 +2,7 @@
 // ground of the Wonder Garden zone and the light paving outside it, the perimeter hoarding with its gates, the
 // outlines of the VIP lounge and Sela offices, and the existing softscape on the south edge. The shapes are the
 // drawing's; what stands on them is estimated: dark green hoarding panels about 2.4 m high on a concrete footing,
-// like the panels behind the planters in the site photos, and crowd fences round the two areas.
+// like the panels behind the planters in the site photos; a low kerb round each of the two areas.
 import * as THREE from 'three';
 import S from '../data/site.js';
 import { wx, wz, offsetRing, lin } from './const.js';
@@ -14,7 +14,7 @@ export const SITE = S;
 export const HOARD_H = 2.4;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const GB = new THREE.BoxGeometry(1, 1, 1);
-const PANEL = new THREE.Color(0x24493b), POST = new THREE.Color(0x2b3133), FOOT = new THREE.Color(0xa29f97), KERB = new THREE.Color(0xc9c5bc), RAIL = new THREE.Color(0xb9bfc3);
+const PANEL = new THREE.Color(0x24493b), POST = new THREE.Color(0x2b3133), FOOT = new THREE.Color(0xa29f97), KERB = new THREE.Color(0xc9c5bc);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 function box(B, p, sx, sy, sz, c, rotY) { _q.setFromAxisAngle(V(0, 1, 0), rotY); _m.compose(p, _q, _s.set(sx, sy, sz)); B.add(GB, _m, c); }
 
@@ -72,18 +72,6 @@ function hoarding(B, pts, closed, rnd, h = HOARD_H) {
   }
 }
 
-// A crowd fence along a closed outline, as round the rides: posts about every 2 m, a top rail and a mid rail.
-function crowdFence(B, pts, h = 1.1) {
-  for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], b = pts[(i + 1) % pts.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (L < 0.05) continue;
-    const k = Math.max(1, Math.round(L / 2)), A = V(wx(a[0]), 0, wz(a[1])), Bv = V(wx(b[0]), 0, wz(b[1]));
-    for (let j = 0; j < k; j++) { const p = A.clone().lerp(Bv, j / k); B.bar(p, p.clone().setY(h), 0.028, 0.028, RAIL, 5); }
-    B.bar(A.clone().setY(h), Bv.clone().setY(h), 0.024, 0.024, RAIL, 5);
-    B.bar(A.clone().setY(h * 0.5), Bv.clone().setY(h * 0.5), 0.016, 0.016, RAIL, 4);
-  }
-}
-
 // A raised kerb along a polyline.
 function kerb(B, pts, closed, w = 0.3, h = 0.12, c = KERB) {
   const m = closed ? pts.length : pts.length - 1;
@@ -114,8 +102,9 @@ export function buildSite(M, { small = false } = {}) {
   const rnd = mulberry32(2026), solid = new MeshBatch();
   // perimeter hoarding and the two fenced areas
   for (const p of S.hoarding) hoarding(solid, p, false, rnd);
-  // the VIP lounge and Sela offices: the drawing shows their outline only, so a crowd fence marks it
-  for (const e of S.enclosures) crowdFence(solid, offsetRing(e.pts, -0.4));
+  // the VIP lounge and Sela offices: the drawing shows their outline only, so a low kerb marks it and nothing is
+  // built on them
+  for (const e of S.enclosures) kerb(solid, e.pts, true, 0.22, 0.1);
   // a kerb along the rest of the zone's edge (the entrance side, the south side and the line inside the L)
   const segs = [];
   for (const p of S.hoarding) for (let i = 0; i < p.length - 1; i++) segs.push([p[i], p[i + 1]]);

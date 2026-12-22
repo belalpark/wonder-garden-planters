@@ -7,6 +7,10 @@
 // the linework shows), the colours (from site photos where they show them: orange supports and teal track on the
 // large coasters, a red and white lattice drop tower, green kiosks, dark masts), the height profile of the tracks,
 // and the heights the drawing leaves out, which are estimates; the card of each ride says which is which.
+//
+// The rides run: the parts that move on the real kind of ride (wheels, arms, gondolas, cups, trains) are built
+// apart from the rest and turned or moved through an illustrative cycle of loading, running and stopping. The
+// speeds and timings are not from the drawing or the operators.
 import * as THREE from 'three';
 import G from '../data/garden.js';
 import { SOIL_TOP, wx, wz, offsetRing } from './const.js';
@@ -61,6 +65,19 @@ function put(B, g, p, sx, sy, sz, c, rotY = 0, rx = 0, rz = 0) { _e.set(rx, rotY
 const box = (B, p, sx, sy, sz, c, rotY = 0) => put(B, GB, p, sx, sy, sz, c, rotY);
 const cyl = (B, p, r, h, c, g = GC) => put(B, g, V(p.x, p.y + h / 2, p.z), r, h, r, c);
 const bar = (B, a, b, r, c, n = 6) => B.bar(a, b, r, r, c, n);
+
+// A moving part: drawn in world coordinates into batches of its own, then turned or moved about its pivot by
+// anim(W, t, dt) each frame of the scene (t in seconds). parent: a moving part it rides on. shadow: whether it
+// casts a shadow (the shadow map is not redrawn as parts move, so only parts that look alike in every position do).
+function mover(K, pivot, o = {}) {
+  const W = { paint: new MeshBatch(), steel: new MeshBatch(), pivot: pivot.clone(), parent: o.parent || null, anim: o.anim || null, shadow: !!o.shadow, state: { a: 0 }, group: null, rest: null };
+  K.mov.push(W);
+  return W;
+}
+const smooth = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+const cycle = (t, P, off) => (((t + off) % P) + P) % P;
+// a ride's running speed through its cycle of P seconds: still while loading, up over `ramp`, running, down
+const running = (u, load, ramp, run) => (u < load ? 0 : u < load + ramp ? (u - load) / ramp : u < load + ramp + run ? 1 : u < load + 2 * ramp + run ? 1 - (u - load - ramp - run) / ramp : 0);
 
 // a local frame on the plan: origin o (plan), angle a (radians, plan x towards plan y); f(u, v, y) is world
 function frame(o, a) {
@@ -117,21 +134,31 @@ function endeavor(K) {
   cyl(K.paint, V(o.x, 0.45, o.z), 1.7, 1.2, DARK, GC8);
   cyl(K.steel, V(o.x, 1.6, o.z), 0.9, 2.2, STEEL);
   const hub = V(o.x, 3.6, o.z);
-  cyl(K.paint, V(o.x, 3.2, o.z), 1.6, 0.7, YEL);
+  // in motion the wheel spins, then the arm under it rises and tilts it up, to about the drawing's 21 m
+  const lift = mover(K, hub), tilt = mover(K, hub, { parent: lift }), spin = mover(K, hub, { parent: tilt });
+  cyl(lift.steel, V(o.x, hub.y - 6.6, o.z), 0.62, 6.6, STEEL);   // the ram, inside the column at rest
+  cyl(tilt.paint, V(o.x, 3.2, o.z), 1.6, 0.7, YEL);
   const R = 8.9, n = 24, rim = [];
   for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; rim.push(V(o.x + Math.cos(a) * R, 3.55, o.z + Math.sin(a) * R)); }
-  for (let i = 0; i < n; i++) bar(K.steel, rim[i], rim[(i + 1) % n], 0.16, YEL, 6);
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, e = V(o.x + Math.cos(a) * R, 3.55, o.z + Math.sin(a) * R); bar(K.steel, hub, e, 0.14, YEL, 6); }
+  for (let i = 0; i < n; i++) bar(spin.steel, rim[i], rim[(i + 1) % n], 0.16, YEL, 6);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, e = V(o.x + Math.cos(a) * R, 3.55, o.z + Math.sin(a) * R); bar(spin.steel, hub, e, 0.14, YEL, 6); }
   for (let i = 0; i < n; i++) {
     const a = (i + 0.5) / n * Math.PI * 2, p = V(o.x + Math.cos(a) * (R - 0.1), 1.0, o.z + Math.sin(a) * (R - 0.1)), rotY = -a + Math.PI / 2;
     const cc = i % 2 ? BLU : RED;
-    box(K.paint, V(p.x, p.y + 0.05, p.z), 0.8, 0.1, 0.7, cc, rotY);
+    box(spin.paint, V(p.x, p.y + 0.05, p.z), 0.8, 0.1, 0.7, cc, rotY);
     for (const [du, dv] of [[-0.38, -0.32], [0.38, -0.32], [-0.38, 0.32], [0.38, 0.32]]) {
       const q = p.clone().add(V(Math.cos(rotY) * du + Math.sin(rotY) * dv, 0, -Math.sin(rotY) * du + Math.cos(rotY) * dv));
-      bar(K.steel, q, q.clone().add(V(0, 2.4, 0)), 0.035, cc, 4);
+      bar(spin.steel, q, q.clone().add(V(0, 2.4, 0)), 0.035, cc, 4);
     }
-    box(K.paint, V(p.x, p.y + 2.45, p.z), 0.84, 0.12, 0.74, cc, rotY);
+    box(spin.paint, V(p.x, p.y + 2.45, p.z), 0.84, 0.12, 0.74, cc, rotY);
   }
+  lift.anim = (W, t, dt) => {
+    const u = cycle(t, 76, 0), w = running(u, 10, 6, 42);
+    spin.state.a += w * 1.15 * dt; spin.group.rotation.y = spin.state.a;
+    const k = u < 16 ? 0 : u < 25 ? smooth((u - 16) / 9) : u < 47 ? 1 : u < 56 ? 1 - smooth((u - 47) / 9) : 0;
+    tilt.group.rotation.x = k * 1.13;
+    W.group.position.y = W.rest.y + k * 6.3;
+  };
   return { c, r: 12 };
 }
 
@@ -145,8 +172,15 @@ function spinDrop(K) {
   for (let y = 1.5; y < H - 1.3; y += 1.5) cyl(K.paint, V(o.x, y, o.z), 0.47, 0.12, BLU);
   canopy(K.paint, V(o.x, H - 1.0, o.z), 1.5, 1.0, [RED, WHT, RED, WHT, RED, WHT, RED, WHT]);
   put(K.paint, GS, V(o.x, H + 0.05, o.z), 0.22, 0.22, 0.22, YEL);
-  cyl(K.paint, V(o.x, 0.9, o.z), 1.9, 0.18, BLU);
-  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, rotY = -a + Math.PI / 2; seat(K.paint, V(o.x + Math.cos(a) * 1.75, 1.0, o.z + Math.sin(a) * 1.75), rotY + Math.PI / 2, BRIGHT[i % 4]); }
+  // the ring of seats climbs the tower turning, and drops
+  const ring = mover(K, V(o.x, 0.9, o.z));
+  cyl(ring.paint, V(o.x, 0.9, o.z), 1.9, 0.18, BLU);
+  for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, rotY = -a + Math.PI / 2; seat(ring.paint, V(o.x + Math.cos(a) * 1.75, 1.0, o.z + Math.sin(a) * 1.75), rotY + Math.PI / 2, BRIGHT[i % 4]); }
+  ring.anim = (W, t, dt) => {
+    const u = cycle(t, 46, 13), up = u < 8 ? 0 : u < 20 ? smooth((u - 8) / 12) : u < 30 ? 1 : u < 31.2 ? 1 - ((u - 30) / 1.2) ** 2 : 0;
+    W.group.position.y = W.rest.y + up * 5.4;
+    W.state.a += (u > 8 && u < 31.2 ? 0.9 : 0) * dt; W.group.rotation.y = W.state.a;
+  };
   const f = frame([-122.88, 3.44], 9.5 * Math.PI / 180);
   box(K.paint, f(0, 0, 1.1), 1.2, 2.2, 1.2, WHT, f.rot);
   box(K.paint, f(0, 0, 2.27), 1.35, 0.14, 1.35, BLU, f.rot);
@@ -164,19 +198,26 @@ function breakdance(K) {
   cyl(K.paint, V(o.x, 6.25, o.z), 3.45, 0.2, GOLD);
   cyl(K.paint, V(o.x, 8.0, o.z), 0.3, 0.7, GOLD);
   put(K.paint, GS, V(o.x, 8.85, o.z), 0.28, 0.28, 0.28, YEL);
+  // in motion the four crosses go round the centre and each turns the other way about its own hub
   const hubs = [[40.73, 36.6], [30.05, 26.32], [30.25, 36.8], [40.52, 26.12]];
+  const turn = mover(K, V(o.x, 0.75, o.z)), crosses = [];
   hubs.forEach((h, k) => {
-    const p = W3(h, 0.75);
-    cyl(K.paint, p, 0.55, 0.9, DARK);
+    const p = W3(h, 0.75), X = mover(K, p, { parent: turn }); crosses.push(X);
+    cyl(X.paint, p, 0.55, 0.9, DARK);
     for (let i = 0; i < 4; i++) {
       const a = Math.PI / 4 + i * Math.PI / 2, e = V(p.x + Math.cos(a) * 2.5, 1.35, p.z - Math.sin(a) * 2.5);
-      bar(K.steel, V(p.x, 1.45, p.z), e, 0.1, STEEL, 6);
+      bar(X.steel, V(p.x, 1.45, p.z), e, 0.1, STEEL, 6);
       const cc = BRIGHT[(k * 4 + i) % BRIGHT.length];
-      cyl(K.paint, V(e.x, 0.95, e.z), 1.1, 0.55, cc);
-      cyl(K.paint, V(e.x, 1.5, e.z), 1.13, 0.08, WHT);
-      box(K.paint, V(e.x, 1.75, e.z), 1.7, 0.55, 0.12, cc, -a);
+      cyl(X.paint, V(e.x, 0.95, e.z), 1.1, 0.55, cc);
+      cyl(X.paint, V(e.x, 1.5, e.z), 1.13, 0.08, WHT);
+      box(X.paint, V(e.x, 1.75, e.z), 1.7, 0.55, 0.12, cc, -a);
     }
   });
+  turn.anim = (W, t, dt) => {
+    const w = running(cycle(t, 52, 27), 9, 5, 30);
+    W.state.a += w * 0.55 * dt; W.group.rotation.y = W.state.a;
+    crosses.forEach((X, k) => { X.state.a -= w * (1.5 + 0.15 * k) * dt; X.group.rotation.y = X.state.a; });
+  };
   const f = frame([21.98, 36.8], -18.4 * Math.PI / 180);
   box(K.paint, f(0, 0, 1.2), 2.5, 2.4, 3.49, WHT, f.rot);
   box(K.paint, f(0, 0, 2.48), 2.7, 0.16, 3.7, PUR, f.rot);
@@ -207,14 +248,25 @@ function dropTower(K) {
   put(K.paint, GB, V(o.x, H + 0.1, o.z), 3.9, 0.2, 3.9, WHT, a0);
   cyl(K.steel, V(o.x, H + 0.2, o.z), 0.08, 2.6, DARK);
   put(K.paint, GS, V(o.x, H + 2.9, o.z), 0.25, 0.25, 0.25, RED);
-  // gondola ring at the loading position
-  cyl(K.paint, V(o.x, 1.4, o.z), 4.55, 0.5, YEL);
-  cyl(K.paint, V(o.x, 1.4, o.z), 3.15, 0.55, DARK);
+  // gondola ring: loads at the foot, is lifted to about 66 m, falls freely, and brakes
+  const gon = mover(K, V(o.x, 1.4, o.z));
+  cyl(gon.paint, V(o.x, 1.4, o.z), 4.55, 0.5, YEL);
+  cyl(gon.paint, V(o.x, 1.4, o.z), 3.15, 0.55, DARK);
   for (let i = 0; i < 20; i++) {
     const a = i / 20 * Math.PI * 2, p = V(o.x + Math.cos(a) * 4.0, 1.85, o.z + Math.sin(a) * 4.0), rotY = -a - Math.PI / 2;
-    box(K.paint, p.clone().add(V(0, 0.25, 0)), 0.6, 0.5, 0.55, BLU, rotY);
-    box(K.paint, V(o.x + Math.cos(a) * 3.65, 2.6, o.z + Math.sin(a) * 3.65), 0.6, 1.5, 0.14, BLU, rotY);
+    box(gon.paint, p.clone().add(V(0, 0.25, 0)), 0.6, 0.5, 0.55, BLU, rotY);
+    box(gon.paint, V(o.x + Math.cos(a) * 3.65, 2.6, o.z + Math.sin(a) * 3.65), 0.6, 1.5, 0.14, BLU, rotY);
   }
+  const TOP = 66, FREE = 44, g = 9.81, tf = Math.sqrt(2 * FREE / g), vf = g * tf, ab = vf * vf / (2 * (TOP - FREE)), tb = vf / ab;
+  gon.anim = (W, t) => {
+    const u = cycle(t, 64, 41);
+    let y = 0;
+    if (u >= 12 && u < 36) y = TOP * smooth((u - 12) / 24);
+    else if (u >= 36 && u < 40) y = TOP;
+    else if (u >= 40) { const s = u - 40; if (s < tf) y = TOP - 0.5 * g * s * s; else if (s < tf + tb) { const r = s - tf; y = TOP - FREE - (vf * r - 0.5 * ab * r * r); } }
+    W.group.position.y = W.rest.y + Math.max(0, y);
+    W.group.rotation.y = u >= 12 && u < 40 ? 0.35 * smooth((u - 12) / 24) : 0.35 * (u >= 40 ? 1 : 0);
+  };
   // stabiliser feet drawn at four points, struts up to the tower
   for (const f of [[125.16, 96.94], [117.45, 91.61], [134.21, 83.87], [126.51, 78.54]]) {
     const p = W3(f);
@@ -242,12 +294,28 @@ function figure8(K) {
       box(K.paint, m, d.length() + 0.05, 0.04, 1.7, col(0x4f5559), Math.atan2(-d.z, d.x));
     }
   }
-  // trucks
-  [[-3.9, 3.6, 0], [3.9, -3.6, Math.PI], [-7.5, 0, Math.PI / 2], [7.5, 0, -Math.PI / 2]].forEach(([u, v, a], i) => {
-    const p = f(u, v, 0.3), r = f.rot + a;
-    box(K.paint, p.clone().add(V(0, 0.45, 0)), 1.6, 0.7, 0.9, BRIGHT[i], r);
-    box(K.paint, p.clone().add(V(Math.cos(r) * 0.5, 0.95, -Math.sin(r) * 0.5)), 0.6, 0.5, 0.86, WHT, r);
-  });
+  // trucks, driving round the figure 8 on the middle of the road (rings of 3.9 m that meet at the centre): once
+  // round the west ring, then the other way round the east ring
+  const R8 = 3.9, L8 = 2 * Math.PI * R8 * 2;
+  const along = (s) => {
+    s = ((s % L8) + L8) % L8;
+    const half = L8 / 2, k = s < half ? -1 : 1, a = (s < half ? s : s - half) / R8;
+    const ang = k < 0 ? a : Math.PI - a, cu = k * 3.9;
+    const u = cu + Math.cos(ang) * R8, v = Math.sin(ang) * R8;
+    const du = Math.sin(ang) * k, dv = -Math.cos(ang) * k;   // the direction of travel in the frame
+    const p = f(u, v, 0.3), q = f(u + du, v + dv, 0.3);
+    return [p, Math.atan2(-(q.z - p.z), q.x - p.x)];
+  };
+  for (let i = 0; i < 4; i++) {
+    const p = f(0, 0, 0.3), T = mover(K, p);
+    box(T.paint, p.clone().add(V(0, 0.45, 0)), 1.6, 0.7, 0.9, BRIGHT[i], 0);
+    box(T.paint, p.clone().add(V(0.5, 0.95, 0)), 0.6, 0.5, 0.86, WHT, 0);
+    T.anim = (W, t, dt) => {
+      W.state.a += running(cycle(t, 40, 3), 6, 2, 28) * 2.6 * dt;
+      const [q, rot] = along(W.state.a + i * L8 / 4);
+      W.group.position.copy(q); W.group.rotation.y = rot;
+    };
+  }
   // a small decorated pavilion inside one loop, up to the drawing's 5 m
   const pc = f(3.9, 0, 0.26);
   cyl(K.paint, pc, 1.1, 2.6, WHT, GC8);
@@ -264,13 +332,16 @@ function dumbo(K) {
   cyl(K.paint, V(o.x, 1.3, o.z), 0.6, 3.4, col(0x2a5d8f));
   canopy(K.paint, V(o.x, 4.6, o.z), 2.8, 1.4, [RED, WHT, RED, WHT, RED, WHT, RED, WHT, RED, WHT, RED, WHT]);
   put(K.paint, GS, V(o.x, 6.1, o.z), 0.25, 0.25, 0.25, GOLD);
+  // the twelve arms and their cars go round the centre
+  const arms = mover(K, V(o.x, 1.3, o.z));
   for (let i = 0; i < 12; i++) {
     const a = (25.5 + i * 30) * Math.PI / 180, e = V(o.x + Math.cos(a) * 7.3, 1.6, o.z - Math.sin(a) * 7.3);
-    bar(K.steel, V(o.x + Math.cos(a) * 0.6, 4.0, o.z - Math.sin(a) * 0.6), V(e.x, 2.55, e.z), 0.08, GOLD, 5);
+    bar(arms.steel, V(o.x + Math.cos(a) * 0.6, 4.0, o.z - Math.sin(a) * 0.6), V(e.x, 2.55, e.z), 0.08, GOLD, 5);
     const cc = [col(0x8fc3e8), col(0xf0a6c3), col(0xa8d88a), col(0xf3d36b)][i % 4];
-    put(K.paint, GS, V(e.x, 1.75, e.z), 0.85, 0.6, 0.65, cc, -a);
-    put(K.paint, GS, V(e.x + Math.cos(a) * 0.55, 2.1, e.z - Math.sin(a) * 0.55), 0.42, 0.4, 0.4, cc, -a);
+    put(arms.paint, GS, V(e.x, 1.75, e.z), 0.85, 0.6, 0.65, cc, -a);
+    put(arms.paint, GS, V(e.x + Math.cos(a) * 0.55, 2.1, e.z - Math.sin(a) * 0.55), 0.42, 0.4, 0.4, cc, -a);
   }
+  arms.anim = (W, t, dt) => { W.state.a += running(cycle(t, 40, 5), 8, 3, 23) * 0.5 * dt; W.group.rotation.y = W.state.a; };
   return { c, r: 9.5 };
 }
 
@@ -279,17 +350,24 @@ function marcoPolo(K) {
   const c = [52.94, 57.46], o = W3(c);
   fence(K.steel, circle(c, 5, 36));
   deck(K.paint, c, 4.5, 0.3, col(0x9aa3a8));
-  cyl(K.paint, V(o.x, 0.3, o.z), 3.5, 0.25, col(0x2c7fb8));
+  // the turntable turns, and each cup turns on it
+  const table = mover(K, V(o.x, 0.3, o.z), { shadow: true }), cups = [];
+  cyl(table.paint, V(o.x, 0.3, o.z), 3.5, 0.25, col(0x2c7fb8));
   cyl(K.paint, V(o.x, 0.55, o.z), 0.35, 3.4, GOLD);
   canopy(K.paint, V(o.x, 3.95, o.z), 1.3, 0.9, [BLU, WHT, BLU, WHT, BLU, WHT]);
   put(K.paint, GS, V(o.x, 5.0, o.z), 0.2, 0.2, 0.2, GOLD);
   [[55.53, 57.47], [52.9, 60.04], [50.36, 57.49], [53.03, 54.87]].forEach((q, i) => {
-    const p = W3(q, 0.55), cc = [PINK, YEL, TEAL, ORG][i];
-    put(K.paint, new THREE.CylinderGeometry(1.12, 0.85, 0.9, 16, 1, true), V(p.x, p.y + 0.45, p.z), 1, 1, 1, cc);
-    cyl(K.paint, p, 0.86, 0.12, cc);
-    cyl(K.paint, V(p.x, p.y + 0.2, p.z), 0.25, 0.5, WHT);
-    put(K.paint, new THREE.TorusGeometry(1.12, 0.06, 5, 20), V(p.x, p.y + 0.9, p.z), 1, 1, 1, WHT, 0, Math.PI / 2);
+    const p = W3(q, 0.55), cc = [PINK, YEL, TEAL, ORG][i], C = mover(K, p, { parent: table }); cups.push(C);
+    put(C.paint, new THREE.CylinderGeometry(1.12, 0.85, 0.9, 16, 1, true), V(p.x, p.y + 0.45, p.z), 1, 1, 1, cc);
+    cyl(C.paint, p, 0.86, 0.12, cc);
+    cyl(C.paint, V(p.x, p.y + 0.2, p.z), 0.25, 0.5, WHT);
+    put(C.paint, new THREE.TorusGeometry(1.12, 0.06, 5, 20), V(p.x, p.y + 0.9, p.z), 1, 1, 1, WHT, 0, Math.PI / 2);
   });
+  table.anim = (W, t, dt) => {
+    const w = running(cycle(t, 38, 19), 8, 3, 21);
+    W.state.a += w * 0.6 * dt; W.group.rotation.y = W.state.a;
+    cups.forEach((C, i) => { C.state.a -= w * (1.6 + 0.25 * i) * dt; C.group.rotation.y = C.state.a; });
+  };
   return { c, r: 5.5 };
 }
 
@@ -307,8 +385,14 @@ function turbine(K) {
   cyl(B2, V(0, 0.35, 0), 1.3, 0.9, YEL);
   for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; seat(B2, V(Math.cos(a) * 5.0, 0.35, Math.sin(a) * 5.0), -a - Math.PI / 2, i % 2 ? ORG : YEL); }
   const g = B2.build();
-  _m.makeRotationX(tilt).premultiply(new THREE.Matrix4().makeTranslation(o.x, 2.3, o.z));
-  K.paint.add(g, _m, null); g.dispose();
+  // in motion the ring turns about its tilted axis, and tilts further as it speeds up
+  const P = V(o.x, 2.3, o.z), lean = mover(K, P), spin = mover(K, P, { parent: lean, shadow: true });
+  spin.paint.add(g, new THREE.Matrix4().makeTranslation(o.x, 2.3, o.z), null); g.dispose();
+  lean.anim = (W, t, dt) => {
+    const w = running(cycle(t, 44, 8), 8, 4, 24);
+    spin.state.a += w * 1.3 * dt; spin.group.rotation.y = spin.state.a;
+    W.group.rotation.x = tilt + 0.22 * w;
+  };
   return { c, r: 9 };
 }
 
@@ -331,14 +415,19 @@ function extreme(K) {
   }
   bar(K.steel, fz(-4.25, back, 16.6), fz(4.25, back, 16.6), 0.35, WHT, 6);
   bar(K.steel, apex, fz(0, 0.8, Hp), 0.7, DARK, 10);
-  // the arm, upright, and a gondola at each end
-  const L = 19.5;
-  bar(K.steel, fz(0, 0, Hp - L), fz(0, 0, Hp + L), 0.55, YEL, 8);
+  // the arm, upright at rest, and a gondola at each end; in motion it swings higher and higher in the plane
+  // of the safety zone, and back to rest
+  const L = 19.5, arm = mover(K, fz(0, 0, Hp)), axis = fz(0, 1, 0).sub(fz(0, 0, 0)).normalize();
+  bar(arm.steel, fz(0, 0, Hp - L), fz(0, 0, Hp + L), 0.55, YEL, 8);
   for (const s of [-1, 1]) {
     const e = fz(0, 0, Hp + s * L);
-    put(K.paint, GB, e, 3.2, 1.1, 2.4, RED, fz.rot);
-    for (let i = 0; i < 4; i++) for (const v of [-0.6, 0.6]) seat(K.paint, fz(-1.2 + i * 0.8, v - 0.5 * Math.sign(v), Hp + s * L + 0.4), fz.rot + (v > 0 ? 0 : Math.PI), BLU, 0.5);
+    put(arm.paint, GB, e, 3.2, 1.1, 2.4, RED, fz.rot);
+    for (let i = 0; i < 4; i++) for (const v of [-0.6, 0.6]) seat(arm.paint, fz(-1.2 + i * 0.8, v - 0.5 * Math.sign(v), Hp + s * L + 0.4), fz.rot + (v > 0 ? 0 : Math.PI), BLU, 0.5);
   }
+  arm.anim = (W, t) => {
+    const u = cycle(t, 70, 33), A = u < 12 ? 0 : u < 30 ? smooth((u - 12) / 18) : u < 52 ? 1 : u < 64 ? 1 - smooth((u - 52) / 12) : 0;
+    W.group.quaternion.setFromAxisAngle(axis, A * 2.6 * Math.sin((u - 12) * 2 * Math.PI / 8.5));
+  };
   const plan = (p) => [p.x - 102.5, -p.z - 82];
   return {
     c: [47.7, 83.78], r: 23, low: true, noFence: true,   // the zone strip reaches 1.3 m into P41
@@ -488,13 +577,8 @@ function coaster(K, plan, H, o) {
   // follow the track where it curves
   if (o.station != null) {
     const i0 = o.station, cars = o.cars || 5, pitch = o.pitch || 2.0, step = Math.max(1, Math.round(pitch / (o.ds || 0.6)));
-    for (let c = 0; c < cars; c++) {
-      const i = (i0 + c * step) % n, p = Q[i], t = T[i];
-      const rotY = Math.atan2(-t.z, t.x);
-      const cc = o.carCols[c % o.carCols.length];
-      box(K.paint, p.clone().addScaledVector(U[i], 0.42), pitch * 0.82, 0.5, gauge + 0.35, cc, rotY);
-      box(K.paint, p.clone().addScaledVector(U[i], 0.82).addScaledVector(t, -pitch * 0.3), 0.14, 0.55, gauge + 0.3, cc, rotY);
-    }
+    // the train: runs the track from the station (see train())
+    K.trains.push({ Q, T, U, i0, cars, pitch, gauge, carCols: o.carCols, dir: 1 });
     const segs = [];
     for (let c = -1; c <= cars; c++) segs.push(((i0 + c * step) % n + n) % n);
     for (const i of segs) {
@@ -520,6 +604,55 @@ function profile(L, top, l0, l1, low = 1.2, hills = 3, amp = 0.18) {
     if (f < l1) { const t = (f - l0) / (l1 - l0); return low + (top - low) * t; }
     const t = (f - l1) / (1 - l1), base = top + (low - top) * Math.pow(t, 0.85);
     return Math.max(low, base + Math.sin(t * Math.PI * hills) * (top - low) * amp * (1 - t));
+  };
+}
+
+// A coaster's train: cars a pitch apart run the track from the station: pulled up the lift at 3 m/s, then as fast
+// as the drop from the highest point allows (less a share for friction), braked into the station, where they
+// wait while riders change. The cars sit on the track and follow its slope and turns.
+function train(K, tr, k) {
+  const { Q, T, U, i0, cars, pitch, gauge, carCols } = tr, n = Q.length;
+  // arc length along the track, starting at the station
+  const S = new Float64Array(n + 1);
+  for (let j = 0; j < n; j++) S[j + 1] = S[j] + Q[(i0 + j) % n].distanceTo(Q[(i0 + j + 1) % n]);
+  const L = S[n];
+  let top = 0, jTop = 0;
+  for (let j = 0; j < n; j++) { const y = Q[(i0 + j) % n].y; if (y > top) { top = y; jTop = j; } }
+  const sTop = S[jTop], g = 9.81;
+  const _p = V(0, 0, 0), _t = V(0, 0, 0), _u = V(0, 0, 0), _n = V(0, 0, 0), _b = new THREE.Matrix4();
+  const at = (s) => {   // position and frame at arc length s from the station
+    s = ((s % L) + L) % L;
+    let lo = 0, hi = n;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; }
+    const a = (i0 + lo) % n, b = (i0 + lo + 1) % n, f = (s - S[lo]) / Math.max(1e-6, S[lo + 1] - S[lo]);
+    _p.lerpVectors(Q[a], Q[b], f);
+    _t.copy(Q[b]).sub(Q[a]).normalize();
+    _u.lerpVectors(U[a], U[b], f); _u.addScaledVector(_t, -_u.dot(_t)).normalize();
+    _n.crossVectors(_t, _u).normalize();
+    return _p;
+  };
+  const carsW = [];
+  for (let c = 0; c < cars; c++) {
+    const C = mover(K, V(0, 0, 0)), cc = carCols[c % carCols.length];
+    box(C.paint, V(0, 0.42, 0), pitch * 0.82, 0.5, gauge + 0.35, cc);
+    box(C.paint, V(-pitch * 0.3, 0.82, 0), 0.14, 0.55, gauge + 0.3, cc);
+    carsW.push(C);
+  }
+  const st = { s: (cars - 1) * pitch, wait: 6 + k * 3.5 };
+  carsW[0].anim = (W, t, dt) => {
+    if (st.wait > 0) st.wait -= dt;
+    else {
+      const back = (cars - 1) * pitch, sl = (((st.s - back) % L) + L) % L, h = at(st.s - back / 2).y;
+      let v = sl < sTop ? 3 : Math.sqrt(Math.max(0, 9 + 2 * g * 0.8 * (top - h)));
+      const left = L - sl; if (left < 16) v = Math.min(v, 1.2 + left * 0.45);
+      const s1 = st.s + v * dt;
+      if (Math.floor((s1 - (cars - 1) * pitch) / L) > Math.floor((st.s - (cars - 1) * pitch) / L)) { st.s = Math.ceil((st.s - (cars - 1) * pitch) / L) * L + (cars - 1) * pitch; st.wait = 14; }
+      else st.s = s1;
+    }
+    carsW.forEach((C, c) => {
+      const p = at(st.s - c * pitch);
+      _b.makeBasis(_t, _u, _n); C.group.quaternion.setFromRotationMatrix(_b); C.group.position.copy(p);
+    });
   };
 }
 
@@ -612,6 +745,11 @@ function baby(K) {
 const BUILDERS = { endeavor, spin: spinDrop, pirate, turbine, breakdance, drop: dropTower, fig8: figure8, dumbo, dloop: doubleLoop, energizer, marco: marcoPolo, extreme, coco, baby };
 
 // ---------------- kiosks and game booths ----------------
+// the middle of a stand's front (plan), the way out of it (unit, plan) and the front's width
+function face(cx, cy, a, fu, fv, w, d) {
+  const c = Math.cos(a), s = Math.sin(a), u = fu * w / 2, v = fv * d / 2;
+  return { front: [cx + u * c - v * s, cy + u * s + v * c], out: [fu * c - fv * s, fu * s + fv * c], width: fu ? d : w };
+}
 const KIOSK = { retail: col(0x1f6b58), fb: col(0x17594a), ticket: col(0x2a6f9e) };
 function stand(K, fp, kind, h, accent) {
   const cx = fp.reduce((a, p) => a + p[0], 0) / fp.length, cy = fp.reduce((a, p) => a + p[1], 0) / fp.length;
@@ -640,7 +778,7 @@ function stand(K, fp, kind, h, accent) {
       else box(K.paint, f(-w / 2 + (i + 0.5) * w / n, fv * (d / 2 + 0.45), H - 0.25), w / n, 0.08, 0.9, c, a);
     }
     box(K.paint, f(fu * (w / 2 - 0.05), fv * (d / 2 - 0.05), H + 0.55), fu ? 0.1 : w * 0.8, 0.8, fu ? d * 0.8 : 0.1, accent, a);
-    return { c: [cx, cy], r: Math.max(w, d) * 0.7, h };
+    return { c: [cx, cy], r: Math.max(w, d) * 0.7, h, ...face(cx, cy, a, fu, fv, w, d) };
   }
   box(K.paint, f(0, 0, H / 2), w - 0.1, H, d - 0.1, body, a);
   // serving window: a dark recess and a counter
@@ -650,14 +788,15 @@ function stand(K, fp, kind, h, accent) {
   // roof with an overhang, and a sign board above the window
   box(K.paint, f(0, 0, H + 0.07), w + 0.5, 0.14, d + 0.5, WHT, a);
   box(K.paint, f(fu * (w / 2 + 0.2), fv * (d / 2 + 0.2), H + 0.42), fu ? 0.08 : w * 0.86, 0.6, fu ? d * 0.86 : 0.08, col(0xf0e6c8), a);
-  return { c: [cx, cy], r: Math.max(w, d) * 0.7, h };
+  return { c: [cx, cy], r: Math.max(w, d) * 0.7, h, ...face(cx, cy, a, fu, fv, w, d) };
 }
 
 // ---------------- building it all ----------------
 const pause = () => new Promise((r) => setTimeout(r, 0));
 export async function buildFair(H = {}) {
   const group = new THREE.Group(); group.name = 'fair';
-  const K = { paint: new MeshBatch(), steel: new MeshBatch(), lo: !!H.small };
+  const K = { paint: new MeshBatch(), steel: new MeshBatch(), lo: !!H.small, mov: [], trains: [] };
+  const blocks = [], rideFences = [];   // plan outlines nobody walks into: ride fences and footprints, kiosks, game booths
   const pick = [], items = [], hullMat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
   const keep = (id, g) => { const m = new THREE.Mesh(g, hullMat); m.updateMatrixWorld(); m.userData.id = id; pick.push(m); };
   // Picking volumes, never drawn: the fenced ground of a ride (or a stand's footprint) raised to its height, and
@@ -682,6 +821,8 @@ export async function buildFair(H = {}) {
     const p0 = K.paint.pos.length, s0 = K.steel.pos.length;
     FENCES = [];
     const it = BUILDERS[ride.id](K), fences = (it.noFence ? [] : FENCES).concat(it.fp || []);
+    for (const f of FENCES.concat(it.fp || [])) blocks.push(clean(f));
+    for (const f of FENCES) rideFences.push(clean(f));
     FENCES = null;
     const id = 'ride:' + ride.id, top = Math.max(topOf(K.paint, p0), topOf(K.steel, s0));
     for (const f of fences) prism(id, f, it.low ? 3 : top);
@@ -693,13 +834,16 @@ export async function buildFair(H = {}) {
   for (const k of G.kiosks) {
     const s = stand(K, k.fp, k.kind, STAND_KIND[k.kind].h);
     const id = 'k:' + k.code; prism(id, k.fp, s.h + 0.3);
-    items.push({ id, c: W3(s.c, 1), r: s.r, h: s.h, name: k.code, kind: k.kind, fp: k.fp });
+    items.push({ id, c: W3(s.c, 1), r: s.r, h: s.h, name: k.code, kind: k.kind, fp: k.fp, front: s.front, out: s.out, width: s.width });
+    blocks.push(clean(k.fp));
   }
   G.games.forEach((g, i) => {
     const s = stand(K, g.fp, 'game', STAND_KIND.game.h, [RED, BLU, PUR, ORG, GRN, PINK, TEAL][i % 7]);
     const id = 'g:' + g.name; prism(id, g.fp, s.h + 0.3);
-    items.push({ id, c: W3(s.c, 1), r: s.r, h: s.h, name: GAME_NAME[g.name] || g.name, code: GAME_CODE[g.name], kind: 'game', fp: g.fp });
+    items.push({ id, c: W3(s.c, 1), r: s.r, h: s.h, name: GAME_NAME[g.name] || g.name, code: GAME_CODE[g.name], kind: 'game', fp: g.fp, front: s.front, out: s.out, width: s.width });
+    blocks.push(clean(g.fp));
   });
+  K.trains.forEach((tr, k) => train(K, tr, k));
   await pause();
   const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.08 });
   const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45 });
@@ -707,5 +851,26 @@ export async function buildFair(H = {}) {
     if (B.empty()) continue;
     const m = new THREE.Mesh(B.build(), mat); m.castShadow = m.receiveShadow = true; group.add(m);
   }
-  return { group, pick, items };
+  // the moving parts: a group each, at its pivot, inside the group of the part it rides on
+  const anims = [], casters = [];
+  for (const W of K.mov) {
+    const g = new THREE.Group(); g.name = 'moving';
+    g.position.copy(W.pivot); if (W.parent) g.position.sub(W.parent.pivot);
+    for (const [B, mat] of [[W.paint, paint], [W.steel, steel]]) {
+      if (B.empty()) continue;
+      const geo = B.build(); geo.translate(-W.pivot.x, -W.pivot.y, -W.pivot.z);
+      const m = new THREE.Mesh(geo, mat); m.castShadow = W.shadow; m.receiveShadow = true; g.add(m);
+      if (W.shadow) casters.push(m);
+    }
+    (W.parent ? W.parent.group : group).add(g);
+    W.group = g; W.rest = g.position.clone();
+    if (W.anim) anims.push(W);
+  }
+  // t: seconds of the scene's own clock; dt: since the last call
+  const animate = (t, dt) => { for (const W of anims) W.anim(W, t, dt); };
+  animate(0, 0);
+  // the sun's shadow map is drawn on demand, not every frame: once the rides run, the few moving parts that cast a
+  // shadow at rest stop casting one, like every other moving part. Returns whether anything changed.
+  const moving = (on) => { let changed = false; for (const m of casters) if (m.castShadow === on) { m.castShadow = !on; changed = true; } return changed; };
+  return { group, pick, items, blocks, rideFences, animate, moving };
 }

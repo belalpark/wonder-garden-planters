@@ -137,6 +137,14 @@ async function start(saved) {
   gCanvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });   // no autoscroll on Windows
   gCanvas.addEventListener('auxclick', (e) => { if (e.button === 1) e.preventDefault(); });
   let gDirty = true, fly = null, dragging = false, lastMove = 0, lodPending = true, lodHold = 0;
+  // The garden in use (life.js): people walk and the rides run while the 3D view is on screen, at a modest frame
+  // rate, slower again or stopped on a device that cannot keep up. Not with reduced motion, nor in automated
+  // browsers unless ?life=1 (they step it themselves); ?life=0 turns it off.
+  const q = location.search;
+  const lifeAuto = !still && !/[?&]life=0\b/.test(q) && (!navigator.webdriver || /[?&]life=1\b/.test(q));
+  let gShown = true, lifeFps = small ? 24 : 30, lifeAcc = 0, lifeEma = 16, lifeRun = 0, lifeStop = false;
+  // once the rides move, their parts stop casting the sun's shadow: draw the shadow map again once
+  const lifeShadow = () => { if (garden.life && garden.life.shadowDirty) { garden.life.shadowDirty = false; garden.lights.sun.shadow.needsUpdate = true; } };
   // The project: a point every 3 m along the outlines of what stands on it (planters, rides, kiosks, game booths;
   // not the painted line work), in world metres, x and z interleaved.
   const PROJ = (() => {
@@ -249,6 +257,7 @@ async function start(saved) {
     gDirty = true;
   }
   new ResizeObserver(resizeGarden).observe(gardenEl);
+  new IntersectionObserver((en) => { gShown = en[en.length - 1].isIntersecting; if (gShown) gDirty = true; }).observe(gardenEl);
   new ResizeObserver(resizeGarden).observe($('#dash-row'));
 
   // ---------------- the two planter views ----------------
@@ -779,7 +788,7 @@ async function start(saved) {
     }
   }
   const ease = (x) => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2;
-  let last = performance.now();
+  let last = performance.now(), lifeLast = last;
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000)); last = now;
@@ -795,7 +804,15 @@ async function start(saved) {
     }
     tick(hook.clock ?? now);
     for (const V of VIEWS) stepView(V, dt);
+    let lifeDraw = false;
+    if (garden.life && lifeAuto && gShown && !lifeStop) {
+      lifeAcc += dt; lifeRun += dt;
+      lifeEma += (Math.min(500, now - lifeLast) - lifeEma) * 0.05; lifeLast = now;
+      if (lifeRun > 4) { if (lifeEma > 160) lifeStop = true; else if (lifeEma > 85) lifeFps = 12; }
+      if (lifeAcc >= 1 / lifeFps) { garden.life.step(lifeAcc); lifeAcc = 0; lifeDraw = true; lifeShadow(); }
+    } else lifeLast = now;
     if (gDirty) { gDirty = false; drawGarden(); }
+    else if (lifeDraw) gR.render(garden.scene, gCam);
     for (const V of VIEWS) if (V.dirty && V.shown && V.pw) { V.dirty = false; renderView(V); if (V === VC) placeKeys(); }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) { gDirty = true; for (const V of VIEWS) V.dirty = true; } });
@@ -821,7 +838,7 @@ async function start(saved) {
   // the other planters arrive a moment after the first picture
   if (gR) setTimeout(() => garden.buildRest().then(() => { lodPending = true; gDirty = true; garden.lights.sun.shadow.needsUpdate = true; }, (e) => console.error('whole plan', e)), 0);
   // hooks for automated checks
-  Object.assign(hook, { state, sim, select, begin, stopNow, tick, rest, finish, pickLayer, tour, tp, flyToWall, views: { cut: VC, water: VW }, gCam, gCtl, detail, garden, kits, HOME, WHOLE, goView, showCard, closeCard, viewChanged, hit, numAt, setDirty: () => { gDirty = true; for (const V of VIEWS) V.dirty = true; }, draw: () => { drawGarden(); for (const V of VIEWS) renderView(V); placeKeys(); } });
+  Object.assign(hook, { state, sim, select, begin, stopNow, tick, rest, finish, pickLayer, tour, tp, flyToWall, views: { cut: VC, water: VW }, gCam, gCtl, detail, garden, kits, HOME, WHOLE, goView, showCard, closeCard, viewChanged, hit, numAt, lifeStep: (dt) => { if (garden.life) { garden.life.step(dt); lifeShadow(); } }, setDirty: () => { gDirty = true; for (const V of VIEWS) V.dirty = true; }, draw: () => { drawGarden(); for (const V of VIEWS) renderView(V); placeKeys(); } });
   window.__app = hook;
 }
 

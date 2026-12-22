@@ -13,6 +13,7 @@ import { addSupport, bigBasket, addBench, addPole } from './props.js';
 import { buildWhole } from './whole.js';
 import { buildFair } from './fair.js';
 import { buildSite, zoneMask, zoneGround } from './site.js';
+import { buildLife } from './life.js';
 
 export const DATA = G;
 export const FEATURED = G.featured;
@@ -300,7 +301,7 @@ export function buildGarden(kits, M, opts = {}) {
     const rb = new Ribbons(); rb.line(ring, true, w, 0.02);
     const m = new THREE.Mesh(rb.build(), otherMat); scene.add(m); others[id] = m;
   }
-  const garden = { scene, lights, pick, items, whole: null, fair: null, site: null, markOther, ready: null };
+  const garden = { scene, lights, pick, items, whole: null, fair: null, site: null, life: null, markOther, ready: null };
   // The other 38 planters, their trees, posts and poles: built when asked (after the first picture), a few at a
   // time, so the page opens as fast as it did with the four alone. Resolves when they are in the scene.
   garden.buildRest = () => garden.ready || (garden.ready = (async () => {
@@ -316,6 +317,10 @@ export function buildGarden(kits, M, opts = {}) {
     const site = buildSite(M, { small: !!opts.small });
     site.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
     scene.add(site.group); garden.site = site;
+    // people, and the clock that runs them and the rides
+    const life = buildLife(fair, { small: !!opts.small });
+    life.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
+    scene.add(life.group); garden.life = life;
     return whole;
   })());
   return garden;
