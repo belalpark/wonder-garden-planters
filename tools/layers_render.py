@@ -1,11 +1,13 @@
 # Stepped cutaway of one planter wall for the page's layer section, rendered in Cycles.
 # From the front: the drain pipe on the asphalt (the sheet is cut back to show it), the PE sheet lining the bottom
 # and the inner wall face up under the cap, 70 cm of gravel, then 40 cm of soil with planting. Dimensions follow
-# js/const.js (site engineer's figures). Writes a picture and an ID picture in flat colours, one per layer, that the
+# js/const.js (site engineer's figures); the wall is the Blender model of tools/wall. Writes a picture and an ID picture in flat colours, one per layer, that the
 # page reads to know which layer was clicked.
 # usage: python layers_render.py <out_dir> <width> <height> <samples> [id]
-import bpy, bmesh, sys, math, random, time
+import bpy, bmesh, os, sys, math, random, time
 from mathutils import Vector
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'wall'))
+import build_wall as B
 
 out, RW, RH, SAMPLES = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4])
 ID_PASS = len(sys.argv) > 5 and sys.argv[5] == 'id'
@@ -14,8 +16,9 @@ rnd = random.Random(11)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 
-L, T, W, YO = 2.4, 0.38, 1.9, -0.6          # sample length, wall thickness, inner edge, outer strip
-COURSE, COURSES, CAP, JOINT, BLOCK_L = 0.20, 5, 0.10, 0.008, 0.40
+NB = 6                                       # blocks along the sample
+L, T, W, YO = NB * B.W, B.D, 1.9, -0.6          # sample length, wall thickness, inner edge, outer strip
+COURSE, COURSES, CAP = B.H, B.COURSES, B.CAP_H   # the page's wall, tools/wall/build_wall.py
 GRAVEL_TOP, SOIL_TOP, SHEET = 0.70, 1.085, 0.004
 X_SHEET, X_GRAVEL, X_SOIL = 0.27, 0.66, 1.06  # where each layer is cut back to
 PIPE_X, PIPE_R, PIPE_END = 0.24, 0.08, 1.30
@@ -60,9 +63,7 @@ def random_tint(nt, p, colors):
 M = {}
 M['asphalt'], p, nt = principled('asphalt', (0.03, 0.03, 0.032), 0.9); noise_mix(nt, p, (0.022, 0.022, 0.024), (0.06, 0.058, 0.056), 160, bump=0.35, bump_dist=0.004, vor=420)
 M['base'], p, nt = principled('base course', (0.2, 0.17, 0.13), 0.95); noise_mix(nt, p, (0.16, 0.13, 0.1), (0.27, 0.23, 0.18), 60, bump=0.4, bump_dist=0.006, vor=140)
-M['block'], p, nt = principled('block', (0.5, 0.43, 0.33), 0.92); noise_mix(nt, p, (0.42, 0.36, 0.27), (0.58, 0.5, 0.39), 9, detail=8, bump=0.55, bump_dist=0.012, vor=26)
-M['cap'], p, nt = principled('cap', (0.56, 0.49, 0.38), 0.85); noise_mix(nt, p, (0.5, 0.43, 0.33), (0.62, 0.55, 0.43), 14, detail=6, bump=0.18, bump_dist=0.004)
-M['mortar'], p, nt = principled('mortar', (0.3, 0.28, 0.24), 0.95); noise_mix(nt, p, (0.25, 0.23, 0.2), (0.36, 0.33, 0.28), 90, bump=0.3, bump_dist=0.003)
+M['block'] = B.concrete()
 M['sheet'], p, nt = principled('sheet', (0.8, 0.81, 0.8), 0.42, **{'Subsurface Weight': 0.15, 'Sheen Weight': 0.25}); noise_mix(nt, p, (0.74, 0.75, 0.74), (0.84, 0.85, 0.84), 7, bump=0.08, bump_dist=0.003)
 M['gravel_body'], p, nt = principled('gravel bed', (0.2, 0.18, 0.15), 0.9); noise_mix(nt, p, (0.07, 0.06, 0.05), (0.36, 0.32, 0.27), 70, bump=0.8, bump_dist=0.01, vor=55)
 M['chip'], p, nt = principled('gravel chip', (0.55, 0.5, 0.44), 0.7); random_tint(nt, p, [(0.56, 0.46, 0.38), (0.46, 0.38, 0.3), (0.62, 0.55, 0.48), (0.52, 0.4, 0.33), (0.4, 0.36, 0.31), (0.6, 0.5, 0.41)])
@@ -73,7 +74,7 @@ M['leaf'], p, nt = principled('leaf', (0.05, 0.16, 0.03), 0.55, **{'Subsurface W
 M['flower'], p, nt = principled('flower', (0.6, 0.05, 0.3), 0.5, **{'Subsurface Weight': 0.3}); random_tint(nt, p, [(0.62, 0.03, 0.28), (0.3, 0.06, 0.45), (0.85, 0.82, 0.8), (0.75, 0.2, 0.42), (0.5, 0.02, 0.15), (0.2, 0.05, 0.35)])
 M['catcher'], p, nt = principled('catcher', (0.8, 0.8, 0.8), 1.0)
 
-LAYER_OF = {'asphalt': 'asphalt', 'base': 'asphalt', 'block': 'wall', 'cap': 'wall', 'mortar': 'wall', 'sheet': 'liner',
+LAYER_OF = {'asphalt': 'asphalt', 'base': 'asphalt', 'block': 'wall', 'sheet': 'liner',
             'gravel_body': 'gravel', 'chip': 'gravel', 'soil': 'soil', 'crumb': 'soil', 'pipe': 'pipe', 'leaf': 'soil', 'flower': 'soil'}
 ID_COLOR = {'soil': (1, 0, 0), 'gravel': (0, 1, 0), 'liner': (0, 0, 1), 'wall': (1, 1, 0), 'pipe': (1, 0, 1), 'asphalt': (0, 1, 1)}
 
@@ -124,20 +125,12 @@ box('base', 0, L, YO, W, -0.3, -0.07, M['base'])
 
 # ---------- wall ----------
 WALL_TOP = COURSE * COURSES
-box('mortar', 0.006, L, 0.015, T - 0.015, 0.0, WALL_TOP, M['mortar'])
-for c in range(COURSES):
-    z0 = c * COURSE; z1 = z0 + COURSE - JOINT
-    start = 0.0 if c % 2 == 0 else -BLOCK_L / 2
-    i = 0
-    while start + i * BLOCK_L < L:
-        xa = max(0.0, start + i * BLOCK_L + JOINT / 2); xb = min(L, start + (i + 1) * BLOCK_L - JOINT / 2); i += 1
-        if xb - xa < 0.03: continue
-        inset = rnd.uniform(-0.004, 0.006)
-        box(f'block_{c}_{i}', xa, xb, inset, T - 0.002, z0 + JOINT / 2, z1 + JOINT / 2, M['block'], bevel=0.007)
-i = 0
-while i * BLOCK_L < L:
-    xa = max(0.0, i * BLOCK_L + 0.003); xb = min(L, (i + 1) * BLOCK_L - 0.003); i += 1
-    box(f'cap_{i}', xa, xb, -0.025, T + 0.01, WALL_TOP + SHEET + 0.002, COURSE * COURSES + CAP, M['cap'], bevel=0.012)
+coll = B.new_coll('wall')
+VAR = dict(base=[B.block_mesh(f'base{i}', 11 + i, tongues=False) for i in range(3)], mid=[B.block_mesh(f'mid{i}', 31 + i) for i in range(4)],
+           half0=[B.block_mesh('h0', 51, w=B.W / 2, tongues=False)], half=[B.block_mesh('h1', 53, w=B.W / 2)])
+B.straight(0.0, 0.0, NB, coll, {'concrete': M['block']}, VAR)
+for ob in coll.objects:
+    if ob.name.startswith('scap'): ob.location.z += SHEET + 0.002      # the sheet runs under the cap
 
 # ---------- PE sheet: bottom, up the inner wall face, over the wall top under the cap ----------
 def bottom(u, v):

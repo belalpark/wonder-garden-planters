@@ -5,7 +5,7 @@
 // Positions, outlines, trees and posts come from the drawing; the planting is illustrative, as in the four.
 import * as THREE from 'three';
 import G from '../data/garden.js';
-import { COURSE, COURSES, SOIL_TOP, ORIGIN, wx, wz, offsetRing, lin, mulc } from './const.js';
+import { WALL_H, SOIL_TOP, ORIGIN, wx, wz, offsetRing, lin, mulc } from './const.js';
 import { planterField, bbox, mulberry32, hashStr, makeNoise, pointInPoly } from './geo.js';
 import { MeshBatch, QuadBatch } from './batch.js';
 import { makeDesign, bloomAt, GREEN } from './flora.js';
@@ -13,7 +13,7 @@ import { addTree } from './tree.js';
 import { addPole, addSupportLite } from './props.js';
 import { sculptureKeepOut } from './sculptures.js';
 import { planterMeshes, hullGeom, contactGeom } from './planter.js';
-import { wallModelGeometry, wallMaterial, DROP } from './wallmodel.js';
+import { wallModelGeometry, wallMaterial } from './wallmodel.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export const OTHERS = G.planters.map((p, idx) => ({ p, idx })).filter((o) => !G.featured.includes(o.p.id));
@@ -100,7 +100,7 @@ function bedGeom(pl, rect, AH) {
     const px = P.getX(i) + ORIGIN[0], py = P.getY(i) + ORIGIN[1];
     U.setXY(i, (rect.ax + (px - rect.x0) * RES) / AW, 1 - (rect.ay + (py - rect.y0) * RES) / AH);
   }
-  g.rotateX(-Math.PI / 2); g.translate(0, SOIL_TOP - DROP - 0.004, 0);
+  g.rotateX(-Math.PI / 2); g.translate(0, SOIL_TOP - 0.004, 0);
   return g;
 }
 
@@ -137,9 +137,9 @@ export async function buildWhole(H) {
     wall.add(wallModelGeometry(pl, 0), idx); bed.add(bedGeom(pl, rect, AH), idx); contact.add(contactGeom(pl), idx);
     const B = { metal: new MeshBatch(), clay: new MeshBatch() };
     for (const o of supports) addSupportLite(o.s, o.i, B);
-    if (!B.metal.empty()) metal.add(B.metal.build().translate(0, -DROP, 0), idx);
-    if (!B.clay.empty()) clay.add(B.clay.build().translate(0, -DROP, 0), idx);
-    const hull = new THREE.Mesh(hullGeom(pl, COURSE * COURSES + 0.6 - DROP), hullMat); hull.userData.id = pl.id; pick.push(hull);
+    if (!B.metal.empty()) metal.add(B.metal.build(), idx);
+    if (!B.clay.empty()) clay.add(B.clay.build(), idx);
+    const hull = new THREE.Mesh(hullGeom(pl, WALL_H + 0.5), hullMat); hull.userData.id = pl.id; pick.push(hull);
     const bb = bbox(pl.outer), cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
     items.push({ id: pl.id, idx, c: V(wx(cx), 1, wz(cy)), r: Math.hypot(bb[2] - bb[0], bb[3] - bb[1]) / 2, near: null, d: Infinity });
     if (++n % 6 === 0) await pause();
@@ -164,19 +164,19 @@ export async function buildWhole(H) {
   const TB = { wood: new MeshBatch(), birch: new MeshBatch(), metal: new MeshBatch(), leaves: new QuadBatch() };
   for (const { p: pl } of OTHERS) for (const ti of uniqueTrees(pl)) {
     const t = addTree(G.trees[ti], ti, TB, { lite: true });     // seen from afar: the red trees' lighter form
-    const s = new THREE.Mesh(new THREE.SphereGeometry(t.r * 0.9, 8, 6), hullMat); s.position.copy(t.c); s.position.y -= DROP; s.updateMatrixWorld(); s.userData.id = pl.id; pick.push(s);
+    const s = new THREE.Mesh(new THREE.SphereGeometry(t.r * 0.9, 8, 6), hullMat); s.position.copy(t.c); s.updateMatrixWorld(); s.userData.id = pl.id; pick.push(s);
   }
   const shadowed = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; group.add(o); return o; };
-  if (!TB.wood.empty()) shadowed(TB.wood.build(), M.bark).position.y = -DROP;
-  if (!TB.birch.empty()) shadowed(TB.birch.build(), M.birch).position.y = -DROP;
-  if (!TB.metal.empty()) shadowed(TB.metal.build(), M.metal).position.y = -DROP;
-  if (!TB.leaves.empty()) shadowed(TB.leaves.build(), M.floraFree).position.y = -DROP;
+  if (!TB.wood.empty()) shadowed(TB.wood.build(), M.bark);
+  if (!TB.birch.empty()) shadowed(TB.birch.build(), M.birch);
+  if (!TB.metal.empty()) shadowed(TB.metal.build(), M.metal);
+  if (!TB.leaves.empty()) shadowed(TB.leaves.build(), M.floraFree);
   // lighting poles: in the other planters on the soil, outside the planters on the ground
   const PB = new MeshBatch();
   for (const p of G.poles) {
     const inside = G.planters.findIndex((pl) => pointInPoly(p.p[0], p.p[1], pl.outer));
     if (featuredIdx.has(inside)) continue;
-    addPole(p, PB, inside >= 0 ? SOIL_TOP - DROP : 0);
+    addPole(p, PB, inside >= 0 ? SOIL_TOP : 0);
   }
   if (!PB.empty()) shadowed(PB.build(), M.metal);
   await pause();
@@ -186,7 +186,7 @@ export async function buildWhole(H) {
   function buildNear(it) {
     const kit = H.makeKit(it.id), grp = new THREE.Group();
     const extra = H.kitMaterials(kit, M), pm = planterMeshes(kit.geo, M, extra, H.small ? 3 : 2);
-    grp.add(pm.grp); grp.position.y = -DROP;
+    grp.add(pm.grp);
     const add = (g, m) => { if (!g) return; const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; grp.add(o); };
     add(kit.flora, M.floraFree);
     const su = H.buildSupports(kit.supports, []);
