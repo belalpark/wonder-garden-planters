@@ -16,7 +16,7 @@ const info=await p.evaluate(async()=>{const T=await import('three'),{GLTFExporte
  for(const k in g.items)grp(g.items[k].grp);
  for(const i of near)if(i.near)grp(i.near.grp);
  W.group.children.forEach(m=>{if(m.isMesh&&!m.geometry.attributes.aPl)put(m,true)});
- g.scene.traverse(m=>{if(m.isMesh&&/^sculpture-/.test(m.name)&&m.name!=='sculpture-art')put(m,true)});
+ g.scene.traverse(m=>{if(m.isMesh&&/^sculpture-/.test(m.name)&&!/art|paint/.test(m.name))put(m,true)});
  const gr=new T.Mesh(new T.PlaneGeometry(200,200).rotateX(-Math.PI/2),plain);gr.name='base_ground';out.add(gr);
  const buf=await new GLTFExporter().parseAsync(out,{binary:true,maxTextureSize:1024});
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([buf]));a.download='x.glb';a.click();return [out.children.length,near.filter(i=>i.near).map(i=>i.id),buf.byteLength]});

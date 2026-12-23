@@ -6,10 +6,7 @@
 // Boots, from the night photo (upload 4de3027a), which shows only their lower part: the height, 4.2 m, and
 // everything above the shin are estimates. That photo shows them on turf behind a low kerb; the drawing puts
 // them in P39's bed, which is followed here.
-// Known from the drawing's top view alone, with no photo: the watering can and wheelbarrow (AI02, P03), the garden
-// fork and trowel (AI13, P14) and the entrance gate (G01). Their outlines and places are the drawing's; their
-// heights, colours and flowers are assumptions, taken after the baskets and the boots.
-// The rest of them, also from the drawing alone, are in installations.js.
+// The rest of them, known from the drawing alone, are in installations.js.
 import * as THREE from 'three';
 import { SOIL_TOP, wx, wz, mulc } from './const.js';
 import { CELL } from './tex.js';
@@ -26,9 +23,6 @@ export const SCULPTURES = [
   // moved 0.3 m into the bed from where the drawing was read, so that its rim clears the wall
   { kind: 'basket', planter: 'P12', p: [-99.43, 12.13], face: [-0.88, -0.476], k: 0.361, r: 1.7, pick: [0.8, 0.9], small: true },
   { kind: 'boots', planter: 'P39', p: [74.0, 80.4], face: [0.44, 0.9], r: 2.1, pick: [2.1, 1.9] },
-  { kind: 'can', planter: 'P03', p: [-103.5, -83.5], face: [0, -1], r: 1.5, pick: [0.9, 1.3] },
-  { kind: 'tools', planter: 'P14', p: [-67.7, 45.1], face: [0, -1], r: 2.5, pick: [0.3, 1.6] },
-  { kind: 'gate', p: [-102.15, -97.1], face: [0, -1] },
 ];
 // The two boots, relative to the pair's centre: top (centre of the opening) and toe, plan metres.
 const BOOTS = [{ top: [-0.51, -0.4], toe: [-0.82, 1.44] }, { top: [0.17, -1.13], toe: [1.27, -0.21] }];
@@ -39,7 +33,7 @@ export const sculptureKeepOut = (id) => SCULPTURES.filter((s) => s.planter === i
 
 // What of them stands on the paving, as plan outlines, for the people to walk round.
 const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-const ON_GROUND = [rect(-101.6, -85.1, -98.8, -83.8), rect(-108.2, -100, -104.5, -95.8), rect(-99.9, -100, -96.2, -95.8)];
+const ON_GROUND = [rect(-101.6, -85.1, -98.8, -83.8), rect(-108.2, -100, -104.5, -95.8), rect(-99.9, -100, -96.2, -95.8), rect(-103.8, -15.3, -102.3, -10.1)];
 
 /* ---------- textures ---------- */
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -132,9 +126,11 @@ function artTexture() {
   return t;
 }
 
-function materials(M) {
+function materials(M, pics) {
   const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true, metalness: 0 }, o));
-  const reed = reedTexture();
+  const reed = reedTexture(), posy = std({ map: pics[0], alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.78 });
+  posy.alphaToCoverage = true;
+  posy.onBeforeCompile = (h) => { h.fragmentShader = h.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize( vNormal );'); };   // the cards keep the normal they were given on both faces
   return {
     reed: std({ map: reed, bumpMap: reed, bumpScale: 1.6, roughness: 0.62 }),
     grain: std({ map: grainTexture(), roughness: 0.7 }),
@@ -142,8 +138,16 @@ function materials(M) {
     pearl: std({ roughness: 0.24, metalness: 0.12 }),
     art: std({ map: artTexture(), roughness: 0.45, alphaTest: 0.4, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     leaves: M.floraFree,
+    // the installations' own: gilt, rough cloth or leaf mould, plain painted satin, and the two sheets of pictures
+    brass: std({ roughness: 0.36, metalness: 0.6 }),
+    cloth: std({ roughness: 0.92 }),
+    satin: std({ roughness: 0.5 }),
+    paint: std({ map: pics[1], roughness: 0.5, alphaTest: 0.45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    posy,
   };
 }
+// Flower clusters and painted sprays cut from the reference images (tools/sculptures/bake_cards.py).
+const pictures = () => Promise.all(['posy', 'paint'].map((n) => new THREE.TextureLoader().loadAsync(`img/art/${n}.webp`).then((t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; }, () => null)));
 
 /* ---------- geometry ---------- */
 // Frames along a curve that lies near a plane whose normal is `z`.
@@ -312,102 +316,16 @@ function addBoot(M, lean, seed, B, lite) {
   }
 }
 
-// The drawing's outline of each, in a frame with +x to plan east, +z to plan south.
-function addCan(M, B, lite) {
-  const rnd = mulberry32(717), pearl = col('#f0dfc6'), gold = col('#dba94c'), seg = lite ? 24 : 40, S = lite ? 0.6 : 1;
-  // The drawing shows the can tipped to the east as if pouring, and a straight bar from it to a round plate: read
-  // here as the steel arm that holds it up. How high it hangs is an assumption.
-  const W = new THREE.Matrix4().makeRotationZ(-0.48).setPosition(-0.28, 0.95, 0.06).premultiply(M);
-  const H = 1.35, R = (y) => 0.62 - 0.13 * (y / H) + 0.03 * Math.sin(y * 4);
-  B.pearl.add(grid(seg, 8, (u, v) => { const a = u * 6.2832, r = R(v * H); return [Math.sin(a) * r, v * H, Math.cos(a) * r, u, v]; }, true), W, pearl);
-  B.pearl.add(new THREE.CircleGeometry(0.63, 24).rotateX(Math.PI / 2).translate(0, 0.01, 0), W, pearl);
-  B.grain.add(new THREE.CircleGeometry(0.54, 20).rotateX(-Math.PI / 2).translate(0, H - 0.05, 0), W, col('#3a2a1e'));
-  const hoop = (y, r) => B.gold.add(new THREE.TorusGeometry(R(y) + 0.01, r, 6, seg).rotateX(Math.PI / 2).translate(0, y, 0), W, gold);
-  hoop(0.05, 0.05); hoop(0.95, 0.03); hoop(H, 0.05);
-  const tube = (pts, r, mat, c, X = M) => B[mat].add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map((p) => V(...p))), lite ? 14 : 26, r, lite ? 6 : 10), X, c);
-  tube([[-0.02, H, -0.1], [-0.25, H + 0.42, -0.1], [-0.72, H + 0.3, -0.08], [-0.98, H - 0.25, -0.05], [-0.9, 0.55, -0.02], [-0.6, 0.3, 0]], 0.065, 'gold', gold, W);
-  tube([[0.3, 1.2, 0.2], [0.72, 1.28, 0.34], [1.1, 1.24, 0.49]], 0.11, 'pearl', pearl);                     // spout
-  const rose = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(0.86, -0.32, 0.36).normalize())).setPosition(1.22, 1.2, 0.54).premultiply(M);
-  B.gold.add(new THREE.CylinderGeometry(0.29, 0.1, 0.26, 20), rose, gold);
-  tube([[0.62, 1.75, 0.09], [1.3, 1.78, 0.09], [1.9, 1.76, 0.09], [2.07, 1.6, 0.09], [2.08, 0.9, 0.09], [2.08, 0, 0.09]], 0.07, 'gold', gold);
-  B.gold.add(new THREE.CylinderGeometry(0.31, 0.31, 0.06, 24).translate(2.08, 0.04, 0.09), M, gold);
-  garland(new Local(B.leaves, M), [[2.08, 0.05, 0.09], [2.08, 1.65, 0.09], [1.3, 1.8, 0.09], [0.75, 1.76, 0.09]], [0, 0.3, 1], rnd, Object.assign({}, ROSES, { step: 0.05 / S, width: 0.24 }));
-  for (const a0 of [-0.35, 2.8]) B.art.add(grid(6, 10, (u, v) => { const y = 0.12 + v * 1.12, a = a0 + 0.55 * v + (u - 0.5) * 0.85, r = R(y) + 0.008; return [Math.sin(a) * r, y, Math.cos(a) * r, 0.502 + u * 0.496, v * 0.9]; }), W, col(0xffffff));
-  heap(new Local(B.leaves, W), 0, H, 0, 0.52, 0.52, 16 * S, rnd);
-  // the barrow stands on the ground beside the wall, wheel toward the can
-  const G = M.clone(), wood = col('#a87446'); G.elements[13] = 0;
-  const x0 = 2.6, x1 = 3.75, z = 1.1;
-  B.grain.add(grid(4, 1, (u, v) => { const k = Math.min(3, Math.floor(u * 4 + 1e-6)), o = 0.12 * v, c = [[x0 - o, z + 0.56 + o], [x1 + o, z + 0.56 + o], [x1 + o, z - 0.56 - o], [x0 - o, z - 0.56 - o]][k % 4]; const q = u >= 1 ? [x0 - o, z + 0.56 + o] : c; return [q[0], 0.4 + v * 0.42, q[1], u * 4, v]; }).toNonIndexed(), G, wood);
-  B.grain.add(new THREE.BoxGeometry(x1 - x0, 0.05, 1.12).translate((x0 + x1) / 2, 0.42, z), G, wood);
-  const P = new MeshBatch();
-  for (const sd of [-1, 1]) { P.bar(V(x0 - 0.28, 0.3, z + sd * 0.12), V(x1 + 0.45, 0.62, z + sd * 0.44), 0.035, 0.035, gold, 6); P.bar(V(x1 - 0.1, 0.45, z + sd * 0.38), V(x1, 0, z + sd * 0.38), 0.035, 0.03, gold, 6); }
-  P.add(new THREE.TorusGeometry(0.27, 0.05, 6, 20).translate(x0 - 0.24, 0.3, z), new THREE.Matrix4(), gold);
-  for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4; P.bar(V(x0 - 0.24 - Math.cos(a) * 0.26, 0.3 - Math.sin(a) * 0.26, z), V(x0 - 0.24 + Math.cos(a) * 0.26, 0.3 + Math.sin(a) * 0.26, z), 0.015, 0.015, gold, 4); }
-  B.gold.add(P.build(), G, null);
-  heap(new Local(B.leaves, G), (x0 + x1) / 2, 0.74, z, 0.6, 0.58, 21 * S, rnd);
-}
-// Flowers heaped on an oval, drifts of one kind each over leaves.
-function heap(L, x, y, z, rx, rz, n, rnd) {
-  for (let i = 0; i < n; i++) {
-    const a = i * 2.39996, r = Math.sqrt((i + 0.5) / n), p = [x + Math.sin(a) * r * rx, y + 0.2 * (1 - r * r), z + Math.cos(a) * r * rz], out = norm([Math.sin(a) * r, 0.9, Math.cos(a) * r]), cols = pick(MIX, rnd);
-    for (let j = 0; j < 2; j++) L.disc([p[0], p[1] + 0.03, p[2]], out, 0.4, rnd() * 6.283, CELL.blob, mulc(LEAFY, 0.7 + rnd() * 0.6), 0.3);
-    for (let j = 0; j < 7; j++) L.disc([p[0] + (rnd() - 0.5) * 0.3, p[1] + 0.08 + rnd() * 0.12, p[2] + (rnd() - 0.5) * 0.3], norm([out[0] + rnd() - 0.5, 1, out[2] + rnd() - 0.5]), 0.12 + rnd() * 0.04, rnd() * 6.283, rnd() < 0.5 ? CELL.rose : CELL.petunia, mulc(pick(cols, rnd), 0.88 + rnd() * 0.24), 0.3);
-  }
-}
-// Fork 2.8 m, lying on the turf with its handle a little raised, and a trowel standing in the turf.
-function addTools(M, B, lite) {
-  const metal = col('#e9dcc4'), gold = col('#dba94c'), wood = col('#c08a58'), n = lite ? 8 : 14;
-  const handle = (x0, x1, z0, z1, y0, y1) => {
-    const a = V(x0, y0, z0), b = V(x1, y1, z1), P = new MeshBatch(), Q = new MeshBatch();
-    P.bar(a, b, 0.17, 0.13, wood, n, [1, 2]); P.add(new THREE.SphereGeometry(0.17, n, 8), new THREE.Matrix4().makeTranslation(a.x, a.y, a.z), wood); B.grain.add(P.build(), M, null);
-    const c = b.clone().lerp(a, 0.12); Q.bar(c, b.clone().lerp(a, -0.08), 0.16, 0.15, gold, n); const e = a.clone().lerp(b, 0.12); Q.bar(e, e.clone().lerp(b, 0.05), 0.185, 0.185, gold, n); B.gold.add(Q.build(), M, null);
-  };
-  // fork: handle to the west, four curved tines to the east
-  handle(-2.15, -0.95, -0.74, -0.78, 0.55, 0.33);
-  B.pearl.add(new THREE.SphereGeometry(1, 16, 10).scale(0.4, 0.09, 0.42).translate(-0.42, 0.26, -0.78), M, metal);
-  for (let i = 0; i < 4; i++) { const z = -1.16 + i * 0.27; B.pearl.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(-0.55, 0.25, -0.78 + (z + 0.78) * 0.7), V(-0.2, 0.27, z), V(0.2, 0.2, z), V(0.55, 0.05, z)]), 12, 0.085, 6), M, metal); }
-  B.art.add(grid(6, 4, (u, v) => { const x = -0.72 + u * 0.6, z = -1.08 + v * 0.6, q = 1 - ((x + 0.42) / 0.4) ** 2 - ((z + 0.78) / 0.46) ** 2; return [x, 0.262 + 0.09 * Math.sqrt(Math.max(0, q)), -1.56 - z, 0.502 + v * 0.496, u * 0.45]; }), M, col(0xffffff));
-  // trowel: driven into the turf at a slant, blade on edge, the butt of its thick handle up to the west
-  const T = new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(V(0, 1, 0), V(-0.72, 0.67, -0.12).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2))).setPosition(1.72, -0.1, 0.92).premultiply(M);   // +y: from tip to butt
-  const half = (t) => 0.4 * Math.pow(Math.sin(Math.min(1, t * 1.5 + 0.03) * Math.PI / 2), 0.75) * (t > 0.78 ? 1 - (t - 0.78) * 2.6 : 1);
-  for (const o of [1, -1]) B.pearl.add(grid(12, 14, (u, v) => { const k = (u * 2 - 1) * o, w = half(v); return [0.16 * k * k * (0.4 + w) - 0.02 * o, v * 1.35, k * w, u, v]; }), T, metal);
-  const Q = new MeshBatch(), N = new MeshBatch();
-  Q.bar(V(0.03, 1.28, 0), V(0, 1.66, 0), 0.08, 0.1, gold, n); Q.bar(V(0, 1.62, 0), V(0, 1.78, 0), 0.23, 0.25, gold, n); Q.bar(V(0, 2.62, 0), V(0, 2.7, 0), 0.285, 0.285, gold, n); B.gold.add(Q.build(), T, null);
-  N.bar(V(0, 1.74, 0), V(0, 2.72, 0), 0.23, 0.275, wood, n, [1, 2]); N.add(new THREE.SphereGeometry(0.275, n, 8).scale(1, 0.6, 1), new THREE.Matrix4().makeTranslation(0, 2.72, 0), wood); B.grain.add(N.build(), T, null);
-}
-// The entrance gate: two pillars in flowers and a thin board across, 9.3 m long, 5 m clear between the flowers.
-function addGate(M, B, lite) {
-  const rnd = mulberry32(818), pearl = col('#f0dfc6'), gold = col('#dba94c'), S = lite ? 0.55 : 1, H = 5, L = new Local(B.leaves, M);
-  const box = (k, sx, sy, sz, x, y, z, c) => B[k].add(new THREE.BoxGeometry(sx, sy, sz).translate(x, y, z), M, c);
-  box('pearl', 9.3, 0.95, 0.2, 0.05, H - 0.65, 0, pearl);
-  for (const y of [H - 1.14, H - 0.16]) box('gold', 9.36, 0.07, 0.26, 0.05, y, 0, gold);
-  for (const x of [-4.2, 4.15]) {
-    box('pearl', 1.62, H, 1.0, x, H / 2, 0, pearl); box('gold', 1.78, 0.14, 1.16, x, H, 0, gold); box('gold', 1.7, 0.08, 1.08, x, 1.9, 0, gold);
-    // the flower bank round the foot, 3.6 by 2.5 m in the drawing, thinning upward
-    const n = Math.round(230 * S);
-    for (let i = 0; i < n; i++) {
-      const t = Math.pow(rnd(), 1.5), y = 0.1 + t * 3.1, a = rnd() * 6.283, k = Math.pow(1 - t, 0.8), rx = 0.85 + 0.9 * k, rz = 0.55 + 0.72 * k, p = [x + Math.sin(a) * rx, y, Math.cos(a) * rz], o = norm([Math.sin(a), 0.35, Math.cos(a)]), cols = pick(MIX.slice(0, 3).concat([PINK]), rnd);
-      L.disc(p, o, 0.62, rnd() * 6.283, CELL.blob, mulc(LEAFY, 0.6 + rnd() * 0.7), 0.25);
-      for (let j = 0; j < 4; j++) L.disc([p[0] + o[0] * 0.09 + (rnd() - 0.5) * 0.4, y + (rnd() - 0.5) * 0.4, p[2] + o[2] * 0.09 + (rnd() - 0.5) * 0.4], norm([o[0] + (rnd() - 0.5) * 0.7, 0.4, o[2] + (rnd() - 0.5) * 0.7]), 0.16 + rnd() * 0.1, rnd() * 6.283, rnd() < 0.6 ? CELL.rose : CELL.pompon, mulc(pick(cols, rnd), 0.88 + rnd() * 0.24), 0.3);
-    }
-    // the three square pots drawn in front of each pillar
-    for (const [dx, dz, w, r] of x < 0 ? [[0.55, 1.5, 0.6, 0.78], [1.17, 1.96, 0.45, 0.78], [0.35, 2.45, 0.36, 0]] : [[-1, 1.5, 0.6, 0.78], [-0.4, 1.96, 0.45, 0.78], [-1.17, 2.45, 0.36, 0]]) { B.pearl.add(new THREE.BoxGeometry(w, w, w).rotateY(r).translate(x + dx, w / 2, dz), M, pearl); heap(L, x + dx, w, dz, w * 0.46, w * 0.46, Math.round(10 * w), rnd); }
-  }
-}
-
 // All of them in the garden: a handful of merged meshes. lite: fewer cards and facets, for phones.
-export function buildSculptures(M, lite) {
-  const mats = materials(M), B = { leaves: new QuadBatch() }, group = new THREE.Group(), pickList = [];
-  for (const k of ['reed', 'grain', 'gold', 'pearl', 'art']) B[k] = new MeshBatch();
+export async function buildSculptures(M, lite) {
+  const pics = await pictures(), mats = materials(M, pics), B = { leaves: new QuadBatch(), posy: new QuadBatch() }, group = new THREE.Group(), pickList = [];
+  for (const k of ['reed', 'grain', 'gold', 'pearl', 'art', 'brass', 'cloth', 'satin', 'paint']) B[k] = new MeshBatch();
   const y = SOIL_TOP - DROP - 0.03;
   // a frame standing at plan point p with its +z along plan direction d
   const stand = (p, d, k = 1) => new THREE.Matrix4().compose(V(wx(p[0]), y, wz(p[1])), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(d[0], -d[1])), V(k, k, k));
   for (const s of SCULPTURES.concat(INSTALLATIONS)) {
-    if (s.build) s.build(stand(s.p, [0, -1]), B, lite, lite ? 0.55 : 1);
+    if (s.build) { const m = stand(s.p, [0, -1]); if (s.ground) m.elements[13] = 0; s.build(m, B, lite); }
     else if (s.kind === 'basket') addBasket(s, stand(s.p, s.face, s.k), B, lite);
-    else if (s.kind === 'can') addCan(stand(s.p, s.face), B, lite);
-    else if (s.kind === 'tools') addTools(stand(s.p, s.face), B, lite);
-    else if (s.kind === 'gate') { const m = stand(s.p, s.face); m.elements[13] = 0; addGate(m, B, lite); }
     else BOOTS.forEach((b, i) => {
       const d = [b.toe[0] - b.top[0], b.toe[1] - b.top[1]], l = Math.hypot(d[0], d[1]);
       addBoot(stand([s.p[0] + b.top[0], s.p[1] + b.top[1]], [d[0] / l, d[1] / l]), l - 1.08, 616 + i, B, lite);
@@ -416,6 +334,7 @@ export function buildSculptures(M, lite) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(s.pick[1], 10, 8), new THREE.MeshBasicMaterial());
     m.position.set(wx(s.p[0]), y + s.pick[0], wz(s.p[1])); m.updateMatrixWorld(); m.userData.id = s.planter; pickList.push(m);
   }
-  for (const k in B) if (!B[k].empty()) { const m = new THREE.Mesh(B[k].build(), mats[k]); m.name = 'sculpture-' + k; m.castShadow = k !== 'art'; m.receiveShadow = true; group.add(m); }
+  if (!pics[0]) delete B.posy; if (!pics[1]) delete B.paint;           // offline before they were ever fetched
+  for (const k in B) if (!B[k].empty()) { const m = new THREE.Mesh(B[k].build(), mats[k]); m.name = 'sculpture-' + k; m.castShadow = k !== 'art' && k !== 'paint'; m.receiveShadow = true; group.add(m); }
   return { group, pick: pickList, blocks: ON_GROUND };
 }
