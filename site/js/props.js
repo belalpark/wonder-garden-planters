@@ -134,13 +134,25 @@ export function addSupportLite(s, idx, B) {
 }
 
 const SLAT = new THREE.BoxGeometry(1.7, 0.028, 0.075);
+let _bench = null;
+// A park bench 1.7 m long: slats following a curved seat and back, two cast iron ends with arm rests. The drawing gives
+// the place and size; the site photos show brown benches only from far away, so the form is a usual one.
+function benchParts() {
+  if (_bench) return _bench;
+  const mb = new MeshBatch(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), I = new THREE.Matrix4(), wood = new THREE.Color(0x8f5c38), slat = new THREE.BoxGeometry(1.7, 0.03, 0.068);
+  const at = [[-0.215, 0.425, 0.3], [-0.14, 0.447, 0.12], [-0.06, 0.45, -0.03], [0.02, 0.442, -0.1], [0.1, 0.432, -0.1], [0.2, 0.52, -1.18], [0.228, 0.605, -1.28], [0.252, 0.69, -1.33], [0.27, 0.775, -1.36], [0.282, 0.86, -1.45]];
+  at.forEach(([z, y, r], i) => { m.compose(V(0, y, z), q.setFromEuler(e.set(r, 0, 0)), V(1, 1, 1)); mb.add(slat, m, wood.clone().multiplyScalar(0.9 + (i * 7 % 5) * 0.045)); });
+  const path = (pts, r, n, seg) => mb.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), seg, r, n), I, BLACK);
+  for (const x of [-0.74, 0.74]) {
+    path([V(x, 0.02, -0.25), V(x, 0.2, -0.17), V(x, 0.39, -0.22), V(x, 0.42, -0.05), V(x, 0.4, 0.13), V(x, 0.6, 0.255), V(x, 0.92, 0.32)], 0.022, 5, 12);
+    path([V(x, 0.02, 0.3), V(x, 0.2, 0.17), V(x, 0.4, 0.12)], 0.022, 5, 5);
+    path([V(x, 0.42, -0.2), V(x, 0.58, -0.25), V(x, 0.655, -0.2), V(x, 0.65, 0), V(x, 0.62, 0.25)], 0.02, 5, 9);
+    for (const z of [-0.25, 0.3]) { m.makeTranslation(x, 0.015, z); mb.add(new THREE.BoxGeometry(0.07, 0.03, 0.09), m, BLACK); }
+  }
+  return (_bench = mb.build());
+}
 export function addBench(b, B) {
-  const wood = new THREE.Color(0x9a6a42), m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), b.rot), c = V(wx(b.p[0]), 0, wz(b.p[1]));
-  const put = (geom, x, y, z, rx, col) => { const e = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)); m.compose(V(x, y, z).applyQuaternion(q).add(c), q.clone().multiply(e), V(1, 1, 1)); B.add(geom, m, col); };
-  for (let i = 0; i < 5; i++) put(SLAT, 0, 0.45, -0.18 + i * 0.09, 0, wood.clone().multiplyScalar(0.92 + (i % 2) * 0.1));
-  for (let i = 0; i < 3; i++) put(SLAT, 0, 0.62 + i * 0.1, 0.25 + i * 0.03, 1.27, wood.clone().multiplyScalar(0.95));
-  const leg = new THREE.BoxGeometry(0.05, 0.45, 0.42), back = new THREE.BoxGeometry(0.05, 0.5, 0.04);
-  for (const x of [-0.75, 0.75]) { put(leg, x, 0.215, 0, 0, BLACK); put(back, x, 0.66, 0.27, -0.3, BLACK); }
+  B.add(benchParts(), new THREE.Matrix4().makeRotationY(b.rot).setPosition(wx(b.p[0]), 0, wz(b.p[1])), null);
 }
 
 // The drawing's AVL blocks: 'AVL POLE 4M' (p4), 'AVL TOWER 10m' (t10) and 'AVL TOWER 12m' (t12), in planters or on

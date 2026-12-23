@@ -1,8 +1,9 @@
 // The site around the planters, from the as-built drawing (data/site.js, written by tools/site/site_ctx.py): the
 // ground of the Wonder Garden zone and the light paving outside it, the perimeter hoarding with its gates, the
 // outlines of the VIP lounge and Sela offices, and the existing softscape on the south edge. The shapes are the
-// drawing's; what stands on them is estimated: dark green hoarding panels about 2.4 m high on a concrete footing,
-// like the panels behind the planters in the site photos; a low kerb round each of the two areas.
+// drawing's; what stands on them is estimated: white hoarding panels about 3 m high printed with pink flowers along
+// their foot, as behind the planters in the site photos of 20 Dec 2026 (6b0fc067, 8a9cfd9b, 41a74eb0; the partners'
+// names on them are left out), on a concrete footing; a low kerb round each of the two areas.
 import * as THREE from 'three';
 import S from '../data/site.js';
 import { wx, wz, offsetRing, lin } from './const.js';
@@ -11,10 +12,10 @@ import { mulberry32, pointInPoly, bbox } from './geo.js';
 import { CELL } from './tex.js';
 
 export const SITE = S;
-export const HOARD_H = 2.4;
+export const HOARD_H = 3;
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const GB = new THREE.BoxGeometry(1, 1, 1);
-const PANEL = new THREE.Color(0x24493b), POST = new THREE.Color(0x2b3133), FOOT = new THREE.Color(0xa29f97), KERB = new THREE.Color(0xc9c5bc);
+const PANEL = new THREE.Color(0xe9e7e1), POST = new THREE.Color(0x2b3133), FOOT = new THREE.Color(0xa29f97), KERB = new THREE.Color(0xc9c5bc);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 function box(B, p, sx, sy, sz, c, rotY) { _q.setFromAxisAngle(V(0, 1, 0), rotY); _m.compose(p, _q, _s.set(sx, sy, sz)); B.add(GB, _m, c); }
 
@@ -51,14 +52,36 @@ export function zoneGround(mat, mask) {
   return mat;
 }
 
+// The print of the hoarding, 4.8 m (two panels) wide: white with a row of pink flowers and green leaves at the foot.
+function hoardPrint() {
+  const W = 1024, H = 640, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), k = W / 4.8; g.fillStyle = '#f3f1ec'; g.fillRect(0, 0, W, H);
+  const petal = (x, y, a, l, w, c) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = c; g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(-w, -l * 0.35, -w * 0.7, -l * 0.8, 0, -l); g.bezierCurveTo(w * 0.7, -l * 0.8, w, -l * 0.35, 0, 0); g.fill(); g.restore(); };
+  const pinks = ['#d9306f', '#ea5f92', '#f490b3', '#c4215c'], greens = ['#2f7d5b', '#3f9a6b', '#1f6650'];
+  for (let i = 0; i < 17; i++) for (const ox of [-W, 0, W]) {
+    const x = ((i + 0.5) / 17) * W + ox, h = (0.5 + ((i * 7) % 5) * 0.13) * k, y = H - h, s = (0.15 + ((i * 3) % 4) * 0.025) * k, dx = ((i * 5) % 3 - 1) * 10;
+    g.strokeStyle = greens[i % 3]; g.lineWidth = 5; g.beginPath(); g.moveTo(x, H); g.quadraticCurveTo(x + dx, H - h * 0.5, x, y); g.stroke();
+    petal(x, H - h * 0.18, 0.7, h * 0.55, 15, greens[(i + 1) % 3]); petal(x, H - h * 0.1, -0.75, h * 0.6, 16, greens[(i + 2) % 3]);
+    if (i % 3 === 2) for (let q = 0; q < 6; q++) petal(x, y, q * Math.PI / 3, s * 0.8, s * 0.3, pinks[(q + i) % 4]);
+    else { for (const a of [-0.95, 0.95, -0.5, 0.5, 0]) petal(x, y + s * 0.4, a, s * 1.35, s * 0.36, pinks[Math.abs(Math.round(a * 4) + i) % 4]); }
+  }
+  g.fillStyle = 'rgba(70,80,80,.35)'; for (const x of [0, W / 2]) g.fillRect(x, 0, 3, H);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+}
 // A hoarding along a polyline: panels of at most 2.4 m between posts, on a concrete footing.
-function hoarding(B, pts, closed, rnd, h = HOARD_H) {
+// F: the printed faces, toward the site (inside: a point within it).
+function hoarding(B, F, pts, closed, rnd, inside, h = HOARD_H) {
   const m = closed ? pts.length : pts.length - 1;
   for (let i = 0; i < m; i++) {
     const a = pts[i], b = pts[(i + 1) % pts.length], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy);
     if (L < 0.05) continue;
     const rot = Math.atan2(dy, dx), n = Math.max(1, Math.round(L / 2.4)), w = L / n;
     box(B, V(wx((a[0] + b[0]) / 2), 0.11, wz((a[1] + b[1]) / 2)), L + 0.3, 0.22, 0.34, FOOT, rot);
+    { // the print runs along the whole wall
+      const s0 = Math.sign(dx * (inside[1] - a[1]) - dy * (inside[0] - a[0])) || 1, nx = -dy / L * s0 * 0.032, ny = dx / L * s0 * 0.032, y0 = 0.22, y1 = h - 0.05, i0 = F.pos.length / 3;
+      for (const [q, y, u, v] of [[a, y0, 0, 0], [b, y0, 1, 0], [b, y1, 1, 1], [a, y1, 0, 1]]) { F.pos.push(wx(q[0] + nx), y, wz(q[1] + ny)); F.nor.push(nx / 0.032, 0, -ny / 0.032); F.uv.push(u * n / 2 * s0, v); }
+      if (s0 > 0) F.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3); else F.idx.push(i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2);
+    }
     for (let k = 0; k < n; k++) {
       const t = (k + 0.5) / n, cx = a[0] + dx * t, cy = a[1] + dy * t;
       box(B, V(wx(cx), 0.2 + (h - 0.2) / 2, wz(cy)), w - 0.04, h - 0.2, 0.05, _c.copy(PANEL).multiplyScalar(0.9 + rnd() * 0.16), rot);
@@ -101,7 +124,12 @@ export function buildSite(M, { small = false } = {}) {
   const group = new THREE.Group(); group.name = 'site';
   const rnd = mulberry32(2026), solid = new MeshBatch();
   // perimeter hoarding and the two fenced areas
-  for (const p of S.hoarding) hoarding(solid, p, false, rnd);
+  const F = { pos: [], nor: [], uv: [], idx: [] };
+  for (const p of S.hoarding) hoarding(solid, F, p, false, rnd, [0, 40]);
+  {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(F.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(F.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(F.uv, 2)); g.setIndex(F.idx);
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: hoardPrint(), roughness: 0.75, side: THREE.DoubleSide })); m.receiveShadow = true; m.name = 'hoarding-print'; group.add(m);
+  }
   // the VIP lounge and Sela offices: the drawing shows their outline only, so a low kerb marks it and nothing is
   // built on them
   for (const e of S.enclosures) kerb(solid, e.pts, true, 0.22, 0.1);
