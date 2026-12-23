@@ -2,15 +2,17 @@
 // Plan coordinates come from the as-built drawing (metres, x east, y plan-up). World: X = px - ox,
 // Z = -(py - oy), Y up.
 import * as THREE from 'three';
+import W from '../data/wall.js';
 
-export const COURSE = 0.20;      // block course height (photos: 40 x 20 cm faces)
-export const COURSES = 5;        // 5 courses + cap = 110 cm (site engineer: wall height 110 cm). Section views; the garden: wallmodel.js
-export const CAP = 0.10;
+// One wall for the whole page: 110 cm (site engineer; chosen by AITCO for every view, 23-12-2026). Courses, cap and
+// block proportions follow the site photos, scaled to that height. The numbers live in tools/wall/build_wall.py.
+export const COURSE = W.H;
+export const COURSES = W.courses;
+export const CAP = W.capH;
 export const WALL_H = COURSE * COURSES + CAP;
 export const WALL_T = 0.38;      // outer to inner wall line, measured in the drawing
-export const BLOCK_L = 0.40;
 export const GRAVEL = 0.70;      // site engineer: 70 cm gravel
-export const SOIL_TOP = 1.085;   // 40 cm soil on the gravel, flush with the cap (photos)
+export const SOIL_TOP = WALL_H - 0.015;     // 40 cm soil on the gravel, flush with the cap (photos)
 export const ORIGIN = [-102.5, -82];
 
 export const wx = (px) => px - ORIGIN[0];

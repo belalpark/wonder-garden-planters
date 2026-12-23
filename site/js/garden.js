@@ -7,7 +7,6 @@ import { SOIL_TOP, ORIGIN, WALL_H, SUN, wx, wz, offsetRing, lin } from './const.
 import { planterField, makeNoise, bbox, pointInPoly, distToRing, polyArea } from './geo.js';
 import { MeshBatch, QuadBatch } from './batch.js';
 import { buildPlanterGeometry, planterMeshes, maskTexture, hullGeom } from './planter.js';
-import { DROP } from './wallmodel.js';
 import { makeDesign, plantPlanter } from './flora.js';
 import { addTree } from './tree.js';
 import { addSupport, addBench, addPole } from './props.js';
@@ -156,8 +155,7 @@ export function withSky(mat, strength = 1, y0 = 1.3, y1 = 2.4) {
   return mat;
 }
 // planting cards are darkened at their feet only; everything else up to head height
-// (low: how much lower the beds of that view stand)
-export const skyFor = (m, low = 0) => (m && m.alphaTest > 0 ? withSky(m, 0.6, 1.12 - low, 1.75 - low) : withSky(m));
+export const skyFor = (m) => (m && m.alphaTest > 0 ? withSky(m, 0.6, SOIL_TOP + 0.035, SOIL_TOP + 0.665) : withSky(m));
 
 /* ---- daylight (realism pass, 23-12-2026) ----
    A clear winter afternoon over Riyadh. Open ground in the sun gets about four times the light of open ground in
@@ -289,7 +287,7 @@ export function buildGarden(kits, M, opts = {}) {
   const pick = [], items = {};
   for (const kit of kits) {
     const extra = kitMaterials(kit, M), grp = new THREE.Group();
-    const pm = planterMeshes(kit.geo, M, extra, opts.small ? 3 : 2); grp.add(pm.grp); grp.position.y = -DROP;
+    const pm = planterMeshes(kit.geo, M, extra, opts.small ? 3 : 2); grp.add(pm.grp);
     grp.add(shadowed(new THREE.Mesh(kit.flora, M.floraFree)));
     const tr = buildTrees(kit.trees);
     if (tr.wood) grp.add(shadowed(new THREE.Mesh(tr.wood, M.bark)));
@@ -302,8 +300,8 @@ export function buildGarden(kits, M, opts = {}) {
     if (su.leaves) grp.add(shadowed(new THREE.Mesh(su.leaves, M.floraFree)));
     scene.add(grp);
     // picking: the solid outline and the crowns
-    const hull = new THREE.Mesh(hullGeom(kit.pl, WALL_H + 0.5 - DROP), new THREE.MeshBasicMaterial()); hull.userData.id = kit.id; pick.push(hull);
-    for (const t of tr.info) { const s = new THREE.Mesh(new THREE.SphereGeometry(t.r * 0.9, 10, 8), hull.material); t.c.y -= DROP; s.position.copy(t.c); s.updateMatrixWorld(); s.userData.id = kit.id; pick.push(s); }
+    const hull = new THREE.Mesh(hullGeom(kit.pl, WALL_H + 0.5), new THREE.MeshBasicMaterial()); hull.userData.id = kit.id; pick.push(hull);
+    for (const t of tr.info) { const s = new THREE.Mesh(new THREE.SphereGeometry(t.r * 0.9, 10, 8), hull.material); s.position.copy(t.c); s.updateMatrixWorld(); s.userData.id = kit.id; pick.push(s); }
     // selection ring on the ground
     const rb = new Ribbons(); rb.line(offsetRing(kit.pl.outer, 0.34), true, 0.13, 0.02);
     const ring = new THREE.Mesh(rb.build(), new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, toneMapped: false }));
@@ -315,7 +313,7 @@ export function buildGarden(kits, M, opts = {}) {
   const bb = new MeshBatch(), SWEEP = [[-104.7, -40.2, 9.6], [-129.9, 18.2, 6.6], [35.39, 31.46, 11.6]];
   for (const b of G.benches) if (!SWEEP.some(([x, y, r]) => Math.hypot(b.p[0] - x, b.p[1] - y) < r)) addBench(b, bb);
   if (!bb.empty()) scene.add(shadowed(new THREE.Mesh(bb.build(), M.matte)));
-  scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m, DROP); });
+  scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
   // a ring on the ground around a planter that is not one of the four, while its card is open
   const others = {}, otherMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4, side: THREE.DoubleSide, toneMapped: false });
   function markOther(id) {
@@ -338,25 +336,25 @@ export function buildGarden(kits, M, opts = {}) {
   // time, so the page opens as fast as it did with the four alone. Resolves when they are in the scene.
   garden.buildRest = () => garden.ready || (garden.ready = (async () => {
     const whole = await buildWhole({ M, makeKit, kitMaterials, buildSupports, small: !!opts.small, contactRamp: contactRamp() });
-    whole.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m, DROP); });
+    whole.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
     scene.add(whole.group); pick.push(...whole.pick); garden.whole = whole;
     // the art installations that a photo shows
     const art = await buildSculptures(M, !!opts.small);
-    art.group.traverse((o) => { if (o.isMesh) skyFor(o.material, DROP); });
+    art.group.traverse((o) => { if (o.isMesh) skyFor(o.material); });
     scene.add(art.group); pick.push(...art.pick);
     // the rides, kiosks and game booths of the drawing
     const fair = await buildFair({ small: !!opts.small });
-    fair.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m, DROP); });
+    fair.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
     scene.add(fair.group); pick.push(...fair.pick); garden.fair = fair;
     underlay.userData.fairLines.visible = false;
     // the zone's edge and what lies around it
     const site = buildSite(M, { small: !!opts.small });
-    site.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m, DROP); });
+    site.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
     scene.add(site.group); garden.site = site;
     // people, and the clock that runs them and the rides
     fair.blocks.push(...art.blocks);
     const life = await buildLife(fair, { small: !!opts.small });
-    life.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m, DROP); });
+    life.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m); });
     scene.add(life.group); garden.life = life;
     const size = new THREE.Vector2();
     scene.onBeforeRender = (r, sc, cam) => { r.getDrawingBufferSize(size); life.view(cam, size.x, size.y); };

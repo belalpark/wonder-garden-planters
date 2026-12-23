@@ -94,7 +94,7 @@ const STR = {
     starAria: 'اقترب من جدار الحوض {id} واعرض نقاط الطبقات',
     hotAria: '{n}. {title}: اعرض المقطع وصور الموقع',
     hcPrev: 'السابق', hcNext: 'التالي',
-    hcLegend: 'المضيء في المقطع: {list}. المقطع رسم توضيحي بأبعاد الموقع.',
+    hcLegend: 'المضيء في المقطع: {list}. المقطع رسم توضيحي بالأبعاد التي أفاد بها مهندس الموقع.',
     secAria: 'مقطع في الحوض يُبنى طبقة طبقة: أسفلت، ثم جدار البلوك وغطاؤه، ثم ماسورة التصريف، ثم المشمع، ثم الحصى والتربة والنباتات.',
   },
   en: {
@@ -187,7 +187,7 @@ const STR = {
     starAria: 'Fly to the wall of planter {id} and show the layer points',
     hotAria: '{n}. {title}: show the section and site photos',
     hcPrev: 'Previous', hcNext: 'Next',
-    hcLegend: 'Highlighted in the section: {list}. The section is a diagram drawn to the site dimensions.',
+    hcLegend: 'Highlighted in the section: {list}. The section is a diagram drawn to the dimensions stated by the site engineer.',
     secAria: 'A section through the planter, built up layer by layer: asphalt, then the block wall and its cap, the drain pipe, the liner, then gravel, soil and plants.',
   },
 };

@@ -11,7 +11,7 @@ import { opened, closed } from './back.js';
 import { makeDetail } from './detail.js';
 import { simulate, at, wetDepthCm, defaultDuration, DEFAULTS } from './sim.js';
 import { toW, WALL_H, wx, wz } from './const.js';
-import { loadWall, DROP } from './wallmodel.js';
+import { loadWall } from './wallmodel.js';
 import { LAYERS, layerButton } from './layers.js';
 import { t, fmt, onLang } from './i18n.js';
 import { photo1, still, go as goTo, layers2 } from './page.js';
@@ -410,7 +410,7 @@ async function start(saved) {
   const numBox = el('div', 'tags nums'); numBox.setAttribute('aria-hidden', 'true'); tagBox.before(numBox);
   const nums = DATA.planters.filter((p) => !FEATURED.includes(p.id)).map((p) => {
     const n = el('span', 'pnum', p.id); numBox.append(n);
-    return { id: p.id, n, at: toW(p.rep, WALL_H - DROP + 0.3), w: 0, h: 0, shown: false };
+    return { id: p.id, n, at: toW(p.rep, WALL_H + 0.3), w: 0, h: 0, shown: false };
   });
   const kitOf = (id) => kits.find((k) => k.id === id);
   const params = (id = state.sel) => ({ area: kitOf(id).pl.soilA, minutes: defaultDuration(), flow: DEFAULTS.flow, intake: DEFAULTS.intake, retention: DEFAULTS.retention });
@@ -645,7 +645,7 @@ async function start(saved) {
     if (keepIn) { const half = node.offsetWidth / 2 + 8; x = Math.min(Math.max(x, half), box.clientWidth - half); }
     node.style.transform = `translate(${x}px, ${(-v3.y * 0.5 + 0.5) * box.clientHeight}px) translate(-50%, -50%)`;
   };
-  const tagAt = {}; for (const k of kits) tagAt[k.id] = toW(k.pl.rep, WALL_H - DROP + 2.6);
+  const tagAt = {}; for (const k of kits) tagAt[k.id] = toW(k.pl.rep, WALL_H + 2.6);
   // the four names: kept whole inside the picture, moved apart up and down when they would cover one another,
   // and moved up off the star
   function placeTags(star) {
