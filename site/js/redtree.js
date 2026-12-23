@@ -138,7 +138,8 @@ export function addShowTree(t, idx, B, opts = {}) {
   for (let i = 0, step = 14 * (opts.lite ? K.liteEvery : K.fullEvery || 1); i < C.length; i += step) {
     const c = [C[i] / 100, C[i + 1] / 100, C[i + 2] / 100];
     const n = [C[i + 3] / 100, C[i + 4] / 100, C[i + 5] / 100], u = [C[i + 6] / 100, C[i + 7] / 100, C[i + 8] / 100];
-    const h = C[i + 9] / 100, sn = vec(C[i + 10] / 100, C[i + 11] / 100, C[i + 12] / 100), tint = C[i + 13] / 100;
+    // ao: the sky light the card gets inside the crown (tools/crown_ao.py); 1 where the data has none
+    const h = C[i + 9] / 100, sn = vec(C[i + 10] / 100, C[i + 11] / 100, C[i + 12] / 100), tint = C[i + 13] / 100 * (V.ao ? V.ao[i / 14] / 100 : 1);
     const cc = K.col || [1, 1, 1];      // page light: matched to the photos
     const c1 = [cc[0] * tint * K.c1, cc[1] * tint * K.c1, cc[2] * tint * K.c1], c0 = [cc[0] * tint * K.c0, cc[1] * tint * K.c0, cc[2] * tint * K.c0];
     const quad = (nn, hh, flip) => {
