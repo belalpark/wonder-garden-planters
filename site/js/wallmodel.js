@@ -1,18 +1,15 @@
 // The planter wall modelled in Blender (tools/wall/build_wall.py): separate split-face blocks in running bond,
 // open V joints on curves, and wedge-cut cap slabs that project over the face. The colour and normals come from
-// that model (tools/wall/bake_web.py). Two sets of sizes:
-//   SITE_WALL     the garden: 4 courses of 15 cm and a 14.2 cm cap, about 74 cm, ESTIMATED from site photos
-//   SECTION_WALL  the cut and irrigation views: 5 courses and a cap, 110 cm, the site engineer's stated height,
-//                 which their dimension lines and texts give
+// that model (tools/wall/bake_web.py).
 import * as THREE from 'three';
 import W from '../data/wall.js';
-import { WALL_H, COURSE, COURSES, CAP, BLOCK_L, wx, wz, offsetRing } from './const.js';
+import { wx, wz, offsetRing } from './const.js';
 import { splitRuns, polyLengths, pointAt, mulberry32, hashStr } from './geo.js';
 
 export const SITE_WALL = W;
-export const SECTION_WALL = Object.assign({}, W, { W: BLOCK_L, WB: BLOCK_L * W.WB / W.W, H: COURSE, courses: COURSES, capH: CAP - 0.001, capOut: 0.018 });
-// how much lower the beds, posts and trees stand in the garden than in the 110 cm section
-export const DROP = WALL_H - (W.courses * W.H + W.capH);
+// The garden's beds used to stand lower than those of the section views. Both are one height now; kept at 0
+// for branches that still subtract it.
+export const DROP = 0;
 
 // One wall material per view or use; they all show the same two pictures. Until these load (and if they never
 // do) the blocks are plain concrete colour.

@@ -2,6 +2,7 @@
 // patterns are drawn with canvas so the page ships no third-party images.
 import * as THREE from 'three';
 import { mulberry32, makeNoise } from './geo.js';
+import { CAP, COURSES, WALL_H } from './const.js';
 
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
@@ -154,11 +155,11 @@ export function gravelSection() {
   return texFrom(cv, { repeat: [1, 1] });
 }
 
-// Cross-section of the wall: five courses and the cap, top of the image = top of the wall.
+// Cross-section of the wall: its courses and the cap, top of the image = top of the wall.
 export function wallSection() {
   const W = 192, H = 560, rnd = mulberry32(71), n = makeNoise(72);
   const cv = fillPixels(W, H, (x, y, o) => {
-    const capPx = H * (0.10 / 1.10);
+    const capPx = H * CAP / WALL_H;
     const inCap = y < capPx;
     const t = 0.86 + n(x * 0.09, y * 0.09) * 0.2;
     if (inCap) { o[0] = 205 * t; o[1] = 199 * t; o[2] = 186 * t; }
@@ -171,8 +172,8 @@ export function wallSection() {
     g.beginPath(); g.ellipse(x, y, r, r * (0.55 + rnd() * 0.45), rnd() * 3, 0, 6.3); g.fill();
   }
   g.globalAlpha = 1; g.strokeStyle = '#3b352c'; g.lineWidth = 2.2;
-  const capPx = H * (0.10 / 1.10), course = (H - capPx) / 5;
-  for (let k = 0; k <= 5; k++) { const y = capPx + k * course; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  const capPx = H * CAP / WALL_H, course = (H - capPx) / COURSES;
+  for (let k = 0; k <= COURSES; k++) { const y = capPx + k * course; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
   g.strokeRect(1, 1, W - 2, H - 2);
   return texFrom(cv, { mip: true });
 }

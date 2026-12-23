@@ -6,11 +6,14 @@ import argparse, math, os
 import bpy, numpy as np
 from mathutils import Matrix, Vector
 
-W, H, D = 0.30, 0.15, 0.38      # block pitch, course height, wall depth (D: as-built plan; W, H: estimated from photos)
-WB = 0.262                      # block width at the back
+# The wall is 110 cm (site engineer; chosen by AITCO for the whole page). Photos show 4 courses and a cap about as high
+# as a course, blocks twice as wide as high: those proportions are scaled to 110 cm. Scaled to people and to the 6 inch
+# drain, the same photos give a lower wall, about 75 cm with 30 x 15 cm blocks; a tape measurement would settle it.
+W, H, D = 0.44, 0.22, 0.38      # block pitch, course height, wall depth (D: as-built plan)
+WB = 0.384                      # block width at the back
 COURSES = 4
-CAP_H, CAP_OUT = 0.142, 0.028   # cap slab height and projection (reference image 1)
-CHAMF_X, CHAMF_Y = 0.020, 0.020 # smooth flat bevel on the vertical front edges (reference image 9)
+CAP_H, CAP_OUT = 0.22, 0.035   # cap slab height and projection (reference image 1)
+CHAMF_X, CHAMF_Y = 0.028, 0.028 # smooth flat bevel on the vertical front edges (reference image 9)
 GROOVES = ((0.045, 0.053, 0.088, 0.096), (0.269, 0.277, 0.312, 0.320))   # from the front face, reference image 1
 G_DEPTH = 0.024
 GAP = 0.0028                    # dry bed joint

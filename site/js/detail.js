@@ -3,7 +3,7 @@
 //
 // What is drawn from where:
 //   wall line, thickness, planter shape, trees, basket posts ... the as-built drawing
-//   70 cm gravel + 40 cm soil, 400 micron PE sheet up to under the cap, 6 inch drain at the bottom under
+//   110 cm wall, 70 cm gravel + 40 cm soil, 400 micron PE sheet up to under the cap, 6 inch drain at the bottom under
 //   the sheet leaving through the first course, asphalt base ......... the site engineer's statements
 //   where the drain sits along the wall, the worker, the shape of the wet patch ... illustrative
 import * as THREE from 'three';
@@ -11,7 +11,6 @@ import { COURSE, COURSES, WALL_H, GRAVEL, SOIL_TOP, ORIGIN, toW, wx, wz, offsetR
 import { lineCrossings, polyLengths, makeNoise, mulberry32, hashStr } from './geo.js';
 import { makeMaterials } from './mat.js';
 import { planterMeshes } from './planter.js';
-import { SECTION_WALL } from './wallmodel.js';
 import { buildTrees, buildSupports, kitMaterials, skyFor, DATA } from './garden.js';
 import { MeshBatch } from './batch.js';
 
@@ -91,7 +90,7 @@ export function makeDetail(kits, T) {
     // the planter itself, cut by the four planes
     const extra = kitMaterials(kit, M);
     for (const m of Object.values(extra)) skyFor(m);
-    const pm = planterMeshes(kit.geo, M, extra, 2, SECTION_WALL); grp.add(pm.grp);
+    const pm = planterMeshes(kit.geo, M, extra, 2); grp.add(pm.grp);
     const fl = new THREE.Mesh(kit.flora, M.flora); fl.castShadow = fl.receiveShadow = true; grp.add(fl);
     const add = (geom, mat) => { if (!geom) return; const m = new THREE.Mesh(geom, mat); m.castShadow = m.receiveShadow = true; grp.add(m); };
     const tr = buildTrees(kit.trees.filter((ti) => inBlock(DATA.trees[ti].p, 0.35)));

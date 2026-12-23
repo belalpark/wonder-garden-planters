@@ -3,8 +3,7 @@
 // that builds the planter layer by layer and then lights the layer the point is on, and the site photos of it.
 // Built by AITCO on the earlier version of the page; text in both languages, sources on every card.
 import * as THREE from 'three';
-import { WALL_H, SOIL_TOP, ORIGIN } from './const.js';
-import { DROP } from './wallmodel.js';
+import { WALL_H, SOIL_TOP, GRAVEL, COURSE, COURSES, CAP, ORIGIN } from './const.js';
 import { LAYERS } from './layers.js';
 import { t, pick, getLang, onLang } from './i18n.js';
 import { opened, closed } from './back.js';
@@ -23,7 +22,7 @@ export const POINTS = [
     spec: { ar: 'تربة 40 سم فوق حصى 70 سم', en: '40 cm soil over 70 cm gravel' },
     text: { ar: 'تربة زراعية سماكتها 40 سم فوق طبقة حصى سماكتها 70 سم، وسطح التربة بمستوى رأس الجدار تقريباً.', en: 'Planting soil 40 cm deep over a 70 cm layer of gravel; the soil surface is almost level with the top of the wall.' },
     src: { ar: 'السماكات بإفادة مهندس الموقع. طلبا فحص الحصى والتربة (WIR-AR-006 وWIR-AR-007) عليهما Noted من الاستشاري في 7 ديسمبر 2026.', en: 'Depths as stated by the site engineer. The inspection requests for the gravel and the soil (WIR-AR-006 and WIR-AR-007) were marked Noted by the consultant on 7 Dec 2026.' },
-    at: { s: 0.4, out: -1.7, y: SOIL_TOP - DROP + 0.12 },
+    at: { s: 0.4, out: -1.7, y: SOIL_TOP + 0.12 },
   },
   {
     n: 2, key: 'rim', hi: ['cap', 'water'], photos: ['water'], water: true,
@@ -31,7 +30,7 @@ export const POINTS = [
     spec: { ar: 'من هنا يخرج ماء الري الزائد', en: 'Where surplus irrigation water leaves' },
     text: { ar: 'سطح التربة يكاد يساوي رأس الجدار، فالماء الذي يزيد عمّا تتشربه التربة يغمر السطح ثم يجري فوق الغطاء إلى الأرض. هذا ما يعرضه مشهد الري.', en: 'The soil surface is almost level with the top of the wall, so water beyond what the soil can take floods the surface and runs over the cap to the ground. This is what the irrigation scene shows.' },
     src: { ar: 'صورة من الموقع بتاريخ 20 ديسمبر 2026 الساعة 7:34 صباحاً بحسب ختمها. طلب فحص شبكة الري المؤقتة (WIR-ME-001) حصل على B من الاستشاري في 6 ديسمبر 2026 مع السماح بالري اليدوي بالخراطيم.', en: 'Site photo of 20 Dec 2026, 7:34 am by its stamp. The inspection request for the temporary irrigation network (WIR-ME-001) got B from the consultant on 6 Dec 2026, with manual watering by hose allowed.' },
-    at: { s: -1.5, out: -0.19, y: WALL_H - DROP + 0.04 }, more: { label: { ar: 'شاهد مشهد الري', en: 'Watch the irrigation scene' }, act: 'water' },
+    at: { s: -1.5, out: -0.19, y: WALL_H + 0.04 }, more: { label: { ar: 'شاهد مشهد الري', en: 'Watch the irrigation scene' }, act: 'water' },
   },
   {
     n: 3, key: 'wall', hi: ['wall', 'cap', 'liner'], photos: ['wall', 'liner'],
@@ -63,38 +62,40 @@ export const POINTS = [
 // One metre = 145 px. Inside of the planter on the left, the wall and the outside on the right.
 const S = 1.45, G0 = 196, WI = 245, WO = 300;          // ground line; inner and outer face of the wall (38 cm)
 const y = (cm) => G0 - cm * S;
+// heights in cm: top of the blocks, of the wall, of the gravel and of the soil; one course
+const HB = COURSE * COURSES * 100, HW = WALL_H * 100, HG = GRAVEL * 100, HS = SOIL_TOP * 100, HC = COURSE * 100;
 function section(hi, water) {
   const lab = (v) => pick(v), en = getLang() === 'en';
   const L = (key, d, body, extra = '') => `<g class="L${hi.includes(key) ? ' hi' : ''}${extra}" data-k="${key}" style="--d:${d}s"><g class="in">${body}</g></g>`;
   const courses = [];
-  for (let i = 0; i < 5; i++) {
-    const top = y(20 * (i + 1)), h = 20 * S;
+  for (let i = 0; i < COURSES; i++) {
+    const top = y(HC * (i + 1)), h = HC * S;
     courses.push(`<rect x="${WI}" y="${top}" width="${WO - WI}" height="${h}" rx="1.5" class="blk"/>`);
     courses.push(`<line x1="${WI + 3}" y1="${top + h * 0.5}" x2="${WO - 3}" y2="${top + h * 0.5}" class="blkln"/>`);
   }
   const grass = [];
-  for (let x = 14; x < WI - 6; x += 9) { const h = 5 + ((x * 37) % 7); grass.push(`<path d="M${x} ${y(108.5)}q1.5 -${h} 4 -${h + 2}M${x + 3} ${y(108.5)}q0.5 -${h - 1} -2 -${h + 1}" class="gr"/>`); }
+  for (let x = 14; x < WI - 6; x += 9) { const h = 5 + ((x * 37) % 7); grass.push(`<path d="M${x} ${y(HS)}q1.5 -${h} 4 -${h + 2}M${x + 3} ${y(HS)}q0.5 -${h - 1} -2 -${h + 1}" class="gr"/>`); }
   const flowers = [];
-  for (let x = 22; x < WI - 10; x += 23) flowers.push(`<circle cx="${x}" cy="${y(108.5) - 9 - (x % 5)}" r="3.2" class="fl${(x / 23 | 0) % 3}"/>`);
+  for (let x = 22; x < WI - 10; x += 23) flowers.push(`<circle cx="${x}" cy="${y(HS) - 9 - (x % 5)}" r="3.2" class="fl${(x / 23 | 0) % 3}"/>`);
   const dim = (x, a, b, t) => `<line x1="${x}" y1="${y(a)}" x2="${x}" y2="${y(b)}" class="dm"/><line x1="${x - 4}" y1="${y(a)}" x2="${x + 4}" y2="${y(a)}" class="dm"/><line x1="${x - 4}" y1="${y(b)}" x2="${x + 4}" y2="${y(b)}" class="dm"/><text x="${x - 6}" y="${(y(a) + y(b)) / 2 + 4}" class="dt">${t}</text>`;
-  const linerD = `M8 ${G0 - 2.5} H150 Q156 ${G0 - 2.5} 158 ${G0 - 12} Q162 ${G0 - 25} 178 ${G0 - 25} H${WI - 2} Q${WI - 1.5} ${G0 - 25} ${WI - 1.5} ${G0 - 30} V${y(100) + 1.5}`;
+  const linerD = `M8 ${G0 - 2.5} H150 Q156 ${G0 - 2.5} 158 ${G0 - 12} Q162 ${G0 - 25} 178 ${G0 - 25} H${WI - 2} Q${WI - 1.5} ${G0 - 25} ${WI - 1.5} ${G0 - 30} V${y(HB) + 1.5}`;
   const parts = [
     L('asphalt', 0, `<rect x="0" y="${G0}" width="400" height="13" class="asp"/><rect x="0" y="${G0 + 13}" width="400" height="12" class="sub"/><text x="368" y="${G0 + 10}" class="lb lbw">${lab({ ar: 'أسفلت', en: 'Asphalt' })}</text>`),
-    L('wall', 0.15, courses.join('') + `<text x="${WO + 9}" y="${y(55) + 4}" class="lbn">${lab({ ar: '110 سم', en: '110 cm' })}</text>`),
-    L('cap', 0.75, `<rect x="${WI - 4}" y="${y(110)}" width="${WO - WI + 8}" height="${10 * S}" rx="2" class="cap"/>`),
+    L('wall', 0.15, courses.join('') + `<text x="${WO + 9}" y="${y(HW / 2) + 4}" class="lbn">${lab({ ar: '110 سم', en: '110 cm' })}</text>`),
+    L('cap', 0.75, `<rect x="${WI - 4}" y="${y(HW)}" width="${WO - WI + 8}" height="${CAP * 100 * S}" rx="2" class="cap"/>`),
     L('pipe', 0.95, `<rect x="160" y="${G0 - 22}" width="${WO + 6 - 160}" height="20" rx="3" class="pp"/><ellipse cx="${WO + 6}" cy="${G0 - 12}" rx="4" ry="10" class="ppe"/><ellipse cx="${WO + 6}" cy="${G0 - 12}" rx="2.2" ry="6.5" class="pph"/>`),
     L('liner', 1.1, `<path d="${linerD}" class="ln"/><path d="${linerD}" class="ln2"/>`, ' draw'),
-    L('gravel', 1.3, `<rect x="8" y="${y(70)}" width="${WI - 11}" height="${70 * S - 3}" fill="url(#pg)"/><text x="${WI / 2}" y="${y(35) + 5}" class="lb">${lab({ ar: 'حصى 70 سم', en: 'Gravel 70 cm' })}</text>`),
-    L('soil', 1.5, `<rect x="8" y="${y(108.5)}" width="${WI - 11}" height="${38.5 * S}" fill="url(#ps)"/><text x="${WI / 2 - 30}" y="${y(89) + 5}" class="lb lbw">${lab({ ar: 'تربة 40 سم', en: 'Soil 40 cm' })}</text>`),
+    L('gravel', 1.3, `<rect x="8" y="${y(HG)}" width="${WI - 11}" height="${HG * S - 3}" fill="url(#pg)"/><text x="${WI / 2}" y="${y(HG / 2) + 5}" class="lb">${lab({ ar: 'حصى 70 سم', en: 'Gravel 70 cm' })}</text>`),
+    L('soil', 1.5, `<rect x="8" y="${y(HS)}" width="${WI - 11}" height="${(HS - HG) * S}" fill="url(#ps)"/><text x="${WI / 2 - 30}" y="${y((HG + HS) / 2) + 5}" class="lb lbw">${lab({ ar: 'تربة 40 سم', en: 'Soil 40 cm' })}</text>`),
     L('plants', 1.65, grass.join('') + flowers.join('')),
-    L('dims', 1.8, dim(4.5, 70, 108.5, '') + `<line x1="8" y1="${y(108.5)}" x2="8" y2="${G0}" class="cut"/>`),
+    L('dims', 1.8, dim(4.5, HG, HS, '') + `<line x1="8" y1="${y(HS)}" x2="8" y2="${G0}" class="cut"/>`),
   ];
   const ringFor = {
-    soil: `<rect x="7" y="${y(108.5)}" width="${WI - 9}" height="${38.5 * S}" rx="2"/>`,
-    gravel: `<rect x="7" y="${y(70)}" width="${WI - 9}" height="${70 * S - 2}" rx="2"/>`,
+    soil: `<rect x="7" y="${y(HS)}" width="${WI - 9}" height="${(HS - HG) * S}" rx="2"/>`,
+    gravel: `<rect x="7" y="${y(HG)}" width="${WI - 9}" height="${HG * S - 2}" rx="2"/>`,
     plants: '',
-    wall: `<rect x="${WI - 1}" y="${y(100)}" width="${WO - WI + 2}" height="${100 * S + 1}" rx="2"/>`,
-    cap: `<rect x="${WI - 5}" y="${y(110) - 1}" width="${WO - WI + 10}" height="${10 * S + 2}" rx="3"/>`,
+    wall: `<rect x="${WI - 1}" y="${y(HB)}" width="${WO - WI + 2}" height="${HB * S + 1}" rx="2"/>`,
+    cap: `<rect x="${WI - 5}" y="${y(HW) - 1}" width="${WO - WI + 10}" height="${CAP * 100 * S + 2}" rx="3"/>`,
     liner: `<path d="${linerD}" fill="none"/>`,
     pipe: `<rect x="158" y="${G0 - 24}" width="${WO + 12 - 158}" height="24" rx="4"/>`,
     asphalt: `<rect x="1" y="${G0}" width="398" height="13" rx="2"/>`,
@@ -103,13 +104,13 @@ function section(hi, water) {
   let wet = '';
   if (water) {
     const drops = [];
-    for (let i = 0; i < 7; i++) drops.push(`<circle cx="${WO + 4 + (i % 3) * 3}" cy="${y(110)}" r="2.1" class="dr" style="--i:${i}"/>`);
+    for (let i = 0; i < 7; i++) drops.push(`<circle cx="${WO + 4 + (i % 3) * 3}" cy="${y(HW)}" r="2.1" class="dr" style="--i:${i}"/>`);
     wet = `<g class="L hi wet" data-k="water" style="--d:1.9s"><g class="in">
-      <rect x="8" y="${y(110.5)}" width="${WI - 8}" height="${3.2}" class="wf"/>
-      <path d="M${WI - 4} ${y(110.5) + 1} H${WO + 3} q4 0 4 6 V${G0 - 1}" class="ws"/>
+      <rect x="8" y="${y(HW + 0.5)}" width="${WI - 8}" height="${3.2}" class="wf"/>
+      <path d="M${WI - 4} ${y(HW + 0.5) + 1} H${WO + 3} q4 0 4 6 V${G0 - 1}" class="ws"/>
       <ellipse cx="${WO + 34}" cy="${G0 + 1}" rx="30" ry="2.6" class="wp"/>
       ${drops.join('')}
-      <path d="M${WI - 60} ${y(110.5) - 12} q30 -14 ${60 + WO - WI} 4" class="wa" marker-end="url(#ah)"/>
+      <path d="M${WI - 60} ${y(HW + 0.5) - 12} q30 -14 ${60 + WO - WI} 4" class="wa" marker-end="url(#ah)"/>
     </g></g>`;
   }
   const rings = hi.map((k) => ringFor[k] || '').join('');
