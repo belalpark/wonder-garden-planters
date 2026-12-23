@@ -87,7 +87,7 @@ export async function buildFair(H = {}) {
     await pause();
   }
   // kiosks and game booths
-  const food = [];
+  const food = []; K.keepOut = rideFences;
   for (const k of G.kiosks) {
     const s = stand(K, k.fp, k.kind, { code: k.code });
     const id = 'k:' + k.code; prism(id, k.fp, s.h + 0.3);

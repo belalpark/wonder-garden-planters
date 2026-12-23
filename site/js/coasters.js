@@ -392,7 +392,11 @@ export function doubleLoop(K) {
   const loops = [{ i: nearest(R.pts, [-15, 81.5]), r: 5.6, lat: 1.8 }, { i: nearest(R.pts, [-1, 73.6]), r: 5.2, lat: 1.8 }];
   for (const lp of loops) for (let k = -32; k <= 32; k++) { const i = (lp.i + k + H.length) % H.length, d = Math.max(0, Math.abs(k) - 6) / 26, w = 1 - d * d * (3 - 2 * d); H[i] += (Math.min(H[i], 1.6) - H[i]) * w; }
   const st = nearest(R.pts, [-44.8, 82]), nH = H.length, away = (i, q) => Math.min(Math.abs(i - q), nH - Math.abs(i - q));
-  separate(R.pts, H, 3, 8, (i) => loops.some((l) => away(i, l.i) < 24) || (away(i, st) < 32));
+  const pin = (i) => loops.some((l) => away(i, l.i) < 9) || away(i, st) < 32;
+  for (let it = 0; it < 4; it++) {   // clear the crossings, then take the kinks out of the line between them
+    separate(R.pts, H, 3.4, 8, pin);
+    for (let k = 0; k < 10; k++) { const h = H.slice(); for (let i = 0; i < nH; i++) if (!pin(i)) H[i] = (h[(i - 2 + nH) % nH] + h[(i - 1 + nH) % nH] * 2 + h[i] * 2 + h[(i + 1) % nH] * 2 + h[(i + 2) % nH]) / 8; }
+  }
   // the beam under the rails: purple at the foot of the loops, off-white over their top, as in the photo
   let q0 = []; loops.slice().sort((a, b) => a.i - b.i).forEach((lp, k) => q0.push(lp.i + 1 + k * 39));
   const spineCol = (j) => { for (const a of q0) { const d = j - a; if (d > 9 && d < 30) return OFFWHITE; if (d > -16 && d < 55) return PUR; } return GREEN_RAIL; };

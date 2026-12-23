@@ -18,22 +18,33 @@ const eight = (w, h, c) => [[-w / 2 + c, -h / 2], [w / 2 - c, -h / 2], [w / 2, -
 const bracket = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0.1, 0.03), V(0, 0.65, 0.05), V(0, 0.92, 0.14), V(0, 1.08, 0.36)]), 8, 0.035, 5);
 const FOOD_MID = [82.35, 57.45], GLASS = col(0x1b2427), ROOF = col(0x174f3f);
 
-// size, angle and front of a footprint. The front of a food stand looks to the middle of the ring; the others look away
-// from the nearest planter.
-function facing(fp, kind) {
+// size, angle and front of a footprint. The front of a food stand looks to the middle of the ring; the others open on
+// the side with the most free walkway in front of it and, among equal sides, away from the nearest planter.
+// K.keepOut: the fenced ground of the rides.
+function facing(fp, kind, keepOut = []) {
   const cx = fp.reduce((a, p) => a + p[0], 0) / fp.length, cy = fp.reduce((a, p) => a + p[1], 0) / fp.length;
   const w = Math.hypot(fp[1][0] - fp[0][0], fp[1][1] - fp[0][1]), d = Math.hypot(fp[2][0] - fp[1][0], fp[2][1] - fp[1][1]), a = Math.atan2(fp[1][1] - fp[0][1], fp[1][0] - fp[0][0]);
-  let to;
+  let to, best = 0;
   if (kind === 'fb') to = Math.atan2(FOOD_MID[1] - cy, FOOD_MID[0] - cx);
-  else { let best = [cx, cy - 1], bd = Infinity; for (const pl of G.planters) { const b = pl.cen || pl.rep, q = Math.hypot(b[0] - cx, b[1] - cy); if (q < bd) { bd = q; best = b; } } to = Math.atan2(cy - best[1], cx - best[0]); }
-  const k = Math.round((to - a) / (Math.PI / 2)), out = a + k * Math.PI / 2, W = k % 2 ? w : d, D = k % 2 ? d : w, c = Math.cos(out), s = Math.sin(out);
+  else { let near = [cx, cy - 1], bd = Infinity; for (const pl of G.planters) { const b = pl.cen || pl.rep, q = Math.hypot(b[0] - cx, b[1] - cy); if (q < bd) { bd = q; near = b; } } to = Math.atan2(cy - near[1], cx - near[0]); }
+  let k = Math.round((to - a) / (Math.PI / 2));
+  if (kind !== 'fb') {
+    const others = [...G.kiosks, ...G.games].map((o) => o.fp).filter((o) => o !== fp).concat(G.planters.map((pl) => pl.outer), keepOut); let bs = -1;
+    for (const j of [0, 1, -1, 2].map((e) => k + e)) {
+      const t = a + j * Math.PI / 2, W = j % 2 ? w : d, D = j % 2 ? d : w, c = Math.cos(t), s = Math.sin(t); let free = W > 3.5 && W < D - 0.5 ? -2 : 0;   // the short end of a long booth only if it is clearly better
+      for (const n of [0.5, 1.2, 2.2, 3.5, 5]) for (const u of [-0.4, -0.2, 0, 0.2, 0.4]) { const x = cx + c * (D / 2 + n) - s * u * W, y = cy + s * (D / 2 + n) + c * u * W; if (y < 101 && !others.some((o) => pointInPoly(x, y, o))) free += n < 3 ? 1.5 : 1; }
+      if (free > bs + 0.01) { bs = free; best = j; }
+    }
+    k = best;
+  }
+  const out = a + k * Math.PI / 2, W = k % 2 ? w : d, D = k % 2 ? d : w, c = Math.cos(out), s = Math.sin(out);
   // frame of the front: x to the right as seen from outside, z out of the wall, origin at the front's foot
   return { cx, cy, W, D, out, o: [cx + c * D / 2, cy + s * D / 2], rot: out + Math.PI / 2, dir: [c, s] };
 }
 const wallLamp = make((m) => { m.box(0, 0.16, 0.03, 0.09, 0.13, 0.06, RUBBER); m.box(0, 0.18, 0.12, 0.03, 0.03, 0.16, RUBBER); m.cyl(0, 0.09, 0.17, 0.105, 0.08, RUBBER, 6, 0.3); m.cyl(0, -0.13, 0.17, 0.055, 0.22, col(0xf6e2ae), 6, 1.6); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; m.bar([Math.cos(a) * 0.057, -0.13, 0.17 + Math.sin(a) * 0.057], [Math.cos(a) * 0.092, 0.09, 0.17 + Math.sin(a) * 0.092], 0.008, RUBBER, 3); } m.cyl(0, -0.17, 0.17, 0.065, 0.04, RUBBER, 6); });
 
 function kiosk(K, fp, kind, h, code) {
-  const F = facing(fp, kind), { P, A } = site(K, F.o, F.rot), { W, D } = F, food = kind === 'fb', tick = kind === 'ticket', w = W - 0.1, zc = -D / 2;
+  const F = facing(fp, kind, K.keepOut), { P, A } = site(K, F.o, F.rot), { W, D } = F, food = kind === 'fb', tick = kind === 'ticket', w = W - 0.1, zc = -D / 2;
   // body: a green box on a dark plinth, flat top with a drip edge; panel seams and a service door at the back
   P.box(0, h / 2, zc, w, h, D - 0.1, GREEN_BOX); P.box(0, 0.06, zc, w + 0.04, 0.12, D - 0.06, shade(GREEN_BOX, 0.45));
   P.box(0, h + 0.02, zc, W, 0.07, D, ROOF); P.box(0, h - 0.06, zc, w + 0.05, 0.05, D - 0.05, ROOF);
@@ -78,7 +89,7 @@ function awning(P, x, y, z, w, d, f, a, b) {
 // a game booth: teal posts at the corners, back and side walls, a counter, prizes at the back, a striped awning, a
 // lit sign with the drawing's name, and the game itself
 function game(K, fp, name, h, accent, gi) {
-  const F = facing(fp, 'game'), { P, S, A } = site(K, F.o, F.rot), { W, D } = F, zc = -D / 2, H = h - 0.55, wall = col(0xf2e9d8);
+  const F = facing(fp, 'game', K.keepOut), { P, S, A } = site(K, F.o, F.rot), { W, D } = F, zc = -D / 2, H = h - 0.55, wall = col(0xf2e9d8);
   P.box(0, 0.07, zc, W + 0.1, 0.14, D + 0.1, col(0x5b8a47)); P.box(0, 0.15, zc, W - 0.1, 0.03, D - 0.1, WOODC);
   P.box(0, H / 2, -D + 0.06, W - 0.1, H, 0.1, wall); for (const s of [-1, 1]) { P.box(s * (W / 2 - 0.06), H / 2, zc - 0.25, 0.09, H, D - 0.7, wall); }
   // broad stripes on the outside of the back and side walls
