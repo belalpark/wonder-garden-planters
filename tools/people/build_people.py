@@ -14,6 +14,14 @@ import human as H, garments as G
 
 STRIDE = 24                                      # frames of one stride (two steps), 30 a second
 CLOTH, CLOTH2, SKIN, COVER, FIXED = range(5)     # what the page may tint: clothes, trousers, skin, head cover or hair, nothing
+def both(n, w): return [(f'{a}/{x}-{b}', w) for x in 'lr' for a, b in [n.split('/')]]
+def unit(n, w): return [('expression/units/caucasian/' + n, w)]
+SMILE = lambda w: unit('mouth-corner-puller', w) + unit('eye-left-slit', w * .35) + unit('eye-right-slit', w * .35) + both('cheek/cheek-volume-incr', w * .3)
+HER = SMILE(.55) + both('eyes/eye-scale-incr', .35) + both('cheek/cheek-bones-incr', .25) + [('head/head-oval', .45), ('chin/chin-width-decr', .35), ('nose/nose-scale-horiz-decr', .45), ('nose/nose-width3-decr', .4), ('nose/nose-point-up', .25), ('nose/nose-scale-depth-decr', .2),
+                             ('mouth/mouth-upperlip-volume-incr', .3), ('mouth/mouth-lowerlip-volume-incr', .3), ('mouth/mouth-scale-horiz-incr', .1), ('forehead/forehead-nubian-decr', .3)]
+HIM = SMILE(.5) + both('eyes/eye-scale-incr', .15) + both('cheek/cheek-bones-incr', .3) + [('chin/chin-prominent-incr', .3), ('chin/chin-jaw-drop-incr', .15), ('nose/nose-width3-decr', .45), ('nose/nose-scale-horiz-decr', .3), ('nose/nose-hump-incr', .12), ('mouth/mouth-scale-horiz-incr', .15)]
+KID = SMILE(.45) + both('eyes/eye-scale-incr', .2) + [('nose/nose-scale-horiz-decr', .25), ('head/head-fat-decr', .45), ('chin/chin-width-decr', .35), ('mouth/mouth-lowerlip-height-decr', .3), ('mouth/mouth-upperlip-height-decr', .2)]
+FACE = {'thobe': HIM, 'ghutra': HIM + [('head/head-rectangular', .3), ('nose/nose-hump-incr', .2)], 'abaya': HER, 'niqab': HER, 'polo': HIM + [('head/head-square', .25), ('nose/nose-hump-decr', .25)], 'coat': HER + [('head/head-round', .25), ('nose/nose-curve-concave', .25)], 'boy': KID, 'girl': KID + [('head/head-oval', .3)]}
 WHO = {
     'thobe':  dict(body=dict(height=1.75, sex='male', age=.55, weight=.56, muscle=.5), step=.90),
     'ghutra': dict(body=dict(height=1.74, sex='male', age=.68, weight=.68, muscle=.45), step=.88),
@@ -29,7 +37,7 @@ WHO = {
 class Person:
     def __init__(self, name, tmp):
         c = WHO[name]; self.name, self.tmp, self.step = name, tmp, c['step']; kw = dict(c['body'])
-        self.b = b = H.Body(kw.pop('height'), **kw); self.k = b.h / 1.75; N = self.N = b.names
+        self.b = b = H.Body(kw.pop('height'), extra=FACE[name], **kw); self.k = b.h / 1.75; N = self.N = b.names
         self.Md = H.ground(b, b.pose(H.dress(b, 1.5))); self.inv = np.linalg.inv(self.Md)
         self.V = H.Body.skin(b.v, b.W, self.Md); W = b.W
         col = lambda *t: sum(W[:, i] for i, n in enumerate(N) if any(x in n for x in t))
@@ -160,7 +168,7 @@ class Person:
 
     def yoke(self, up, off=.009):
         """The collar: the skin of neck and shoulders, raised a little and cut level; up: how high it stands on the neck."""
-        k = self.k; z = self.collar + up * k; m = (self.wa < .3) & (self.whead < .75) & (self.V[:, 2] > self.collar - .12 * k); F = self.bodyfaces(m); i = np.unique(np.concatenate([np.array(f) for f in F])); r = {j: n for n, j in enumerate(i)}
+        k = self.k; z = self.collar + up * k; m = (self.wa < .3) & (self.V[:, 2] > self.collar - .12 * k) & (self.V[:, 2] < z + .08 * k); F = self.bodyfaces(m); i = np.unique(np.concatenate([np.array(f) for f in F])); r = {j: n for n, j in enumerate(i)}
         me = bpy.data.meshes.new('n'); me.from_pydata(self.V.tolist(), [], self.F); nrm = np.array([v.normal for v in me.vertices])
         me = bpy.data.meshes.new('collar'); me.from_pydata((self.V + nrm * off * k)[i].tolist(), [], [[r[j] for j in f] for f in F]); o = bpy.data.objects.new('collar', me); bpy.context.scene.collection.objects.link(o)
         G.cut(o, (0, -.02 * k, z), (0, -.3, 1)); self.rigid('collar', CLOTH, G.verts(o), [list(p.vertices) for p in o.data.polygons])
@@ -248,15 +256,24 @@ class Person:
         P = G.verts(o); W = G.weights(P, self.V, self.b.W, 40); hw = np.clip((P[:, 2] - self.chin + .03 * k) / (.05 * k), 0, 1)[:, None]; W = W * (1 - hw) + np.eye(len(self.N))[self.N.index('Head')] * hw
         self.rigid('hijab', COVER, P, [list(q.vertices) for q in o.data.polygons], W)
 
-    def hair(self, thick=.022, curl=.006, tail=False, low=0.0):
-        """The scalp of the head mesh, raised by the thickness of the hair."""
-        k = self.k; V, hd = self.V, self.whead > .9; e = self.eye; m = bpy.data.meshes.new('h'); m.from_pydata(V.tolist(), [], self.F); nrm = np.array([v.normal for v in m.vertices])
-        y0, y1 = V[hd][:, 1].min(), V[hd][:, 1].max(); s = (V[:, 1] - y0) / (y1 - y0)                 # 0 at the nose, 1 at the back of the head
-        line = np.interp(s, [.0, .16, .30, .42, .52, .62, 1], [.075, .068, .045, -.005, -.025, -.055 - low, -.075 - low]) * k + e[2]
-        t = np.clip((V[:, 2] - line) / (.028 * k), 0, 1) * hd; ear = (np.abs(V[:, 0]) > .068 * k) & (np.abs(V[:, 2] - e[2] + .015 * k) < .036 * k) & (s > .42) & (s < .68); t[ear] = 0
-        P0 = V / k; noise = np.sin(P0 @ [95, 40, 60]) * np.sin(P0 @ [-30, 88, 75] + 1) + .6 * np.sin(P0 @ [150, -120, 90]); up = np.clip((V[:, 2] - e[2]) / (.12 * k), 0, 1)
-        T = V + nrm * ((t ** .6) * (thick * (.45 + .55 * up) + curl * noise) * k)[:, None]; keep = t > 0; f = [q for q in self.F if all(keep[i] for i in q)]
-        i = np.unique(np.concatenate([np.array(x) for x in f])); r = {j: n for n, j in enumerate(i)}; self.rigid('hair', COVER, T[i], [[r[j] for j in x] for x in f], bone='Head')
+    def hairline(self, V):
+        """How far each point lies above the edge of the hair (metres); men's hair runs into the beard before the ear."""
+        k, e = self.k, self.eye; hd = self.whead > .9; y0, y1 = self.V[hd][:, 1].min(), self.V[hd][:, 1].max(); s = (V[:, 1] - y0) / (y1 - y0); x = V[:, 0] / k      # s: 0 at the nose, 1 at the back
+        low = .012 if self.name == 'girl' else 0; front = {'boy': .056 + .20 * x + .003 * np.sin(x * 260), 'girl': .064 + .12 * np.abs(x)}.get(self.name, .070 + .10 * np.abs(x))
+        line = np.where(s < .26, front, np.interp(s, [.26, .34, .42, .52, .62, 1], [.066, .040, -.012 if self.name != 'girl' else .015, -.018, -.055 - low, -.078 - low])) * k + e[2]
+        d = V[:, 2] - line; ear = np.hypot((s - .53) / .10, (V[:, 2] - e[2] + .012 * k) / (.040 * k)); return np.where((np.abs(x) > .055), np.minimum(d, (ear - 1) * .03 * k), d)
+
+    def hair(self, thick=.022, curl=.006, tail=False):
+        """The scalp of the head mesh, cut fine and raised by the thickness of the hair, with locks combed into it."""
+        from web_data import tris, smooth
+        from render import finer
+        k = self.k; e = self.eye; hd = self.whead > .9; f = [q for q in self.F if all(hd[i] for i in q)]; i = np.unique(np.concatenate([np.array(x) for x in f])); r = {j: n for n, j in enumerate(i)}
+        V = self.V[i]; T = tris([[r[j] for j in q] + [-1] * (4 - len(q)) for q in f])
+        for _ in range(2): V, T, _a = finer(V, T, V)
+        V = smooth(V[None], T, 3)[0]; m = bpy.data.meshes.new('h'); m.from_pydata(V.tolist(), [], T.tolist()); nrm = np.array([v.normal for v in m.vertices]); y1 = self.V[hd][:, 1].max()
+        t = np.clip(self.hairline(V) / (.020 * k), 0, 1); up = np.clip((V[:, 2] - e[2]) / (.10 * k), 0, 1); P0 = V / k; a = np.arctan2(P0[:, 0] - .02, -(P0[:, 1] - (e[1] / k + .08)))
+        lock = np.sin(P0 @ [95, 40, 60]) * np.sin(P0 @ [-30, 88, 75] + 1) + .6 * np.sin(P0 @ [150, -120, 90]) if curl > .004 else .6 * np.sin(a * 17 + 30 * P0[:, 2]) + .4 * np.sin(a * 31 - 40 * P0[:, 2] + 1)
+        T2 = V + nrm * ((np.sqrt(np.maximum(t, 0)) * (thick * (.40 + .60 * up) + curl * lock * t) + .0015) * k)[:, None]; f = T[(t[T] > 0).all(1)]; i = np.unique(f); r = np.full(len(V), -1); r[i] = np.arange(len(i)); self.rigid('hair', COVER, T2[i], r[f].tolist(), bone='Head')
         if tail:
             c = np.array([0, y1 + .012 * k, e[2] + .045 * k]); pts = [c, c + [0, .055 * k, -.012 * k], c + [0, .075 * k, -.09 * k], c + [0, .062 * k, -.20 * k], c + [0, .05 * k, -.255 * k]]; rr = [.020, .030, .034, .026, .006]
             f = lambda P: np.minimum.reduce([G.cone(P, a, b, ra * k, rb * k) for a, b, ra, rb in zip(pts, pts[1:], rr, rr[1:])])
@@ -295,14 +312,14 @@ def make(name, out):
     elif name in ('abaya', 'niqab'):
         r = p.robe(ease=.05, flare=.12, hem=.045, r=(.10, .085, .085), bend=.7); p.hijab(slit=name == 'niqab', chest=.13 if name == 'abaya' else .2, over=.02); p.skin(face | wrist | shin); p.shoes()
     elif name == 'polo':
-        t_ = p.trousers(ease=.014, wide=.012, hem=.065); p.shirt(under=[t_]); p.yoke(.028); p.skin(neck | forearm); p.hair(); p.shoes(ease=.009, high=.085)
+        t_ = p.trousers(ease=.014, wide=.012, hem=.065); p.shirt(under=[t_]); p.yoke(.028); p.skin(neck | forearm); p.hair(thick=.024, curl=.0045); p.shoes(ease=.009, high=.085)
     elif name == 'coat':
         t_ = p.trousers(ease=.018, wide=.05, hem=.06); p.robe('coat', .045, .06, .30, (.088, .075, .068), open_front=.035, bend=3, under=[t_]); p.hijab(chest=.10, over=.022)
         p.skin(face | wrist | shin); p.skin((p.wa < .5) & (p.whead < .3) & (V[:, 2] > p.hip + .02) & (V[:, 2] < p.neck), 'top', FIXED); p.shoes()
     elif name == 'boy':
-        t_ = p.trousers(ease=.016, wide=.012, hem=.06); p.shirt(ease=.032, under=[t_], upper=.72); p.yoke(.004); p.skin(neck | forearm); p.hair(thick=.024, curl=.004); p.shoes(ease=.010, high=.09)
+        t_ = p.trousers(ease=.016, wide=.012, hem=.06); p.shirt(ease=.032, under=[t_], upper=.72); p.yoke(.004); p.skin(neck | forearm); p.hair(thick=.026, curl=.003); p.shoes(ease=.010, high=.09)
     else:
-        t_ = p.trousers(ease=.005, wide=0, hem=.05, sim=False); p.robe('dress', .02, .20, .44 * k * 1.0, (.08, .072, .07), short=.55, bend=1.0, under=[t_], dist=.010, top=.016 * k, arms=False); p.yoke(0); p.skin(neck | forearm); p.hair(thick=.016, curl=.0015, tail=True, low=.01); p.shoes(ease=.008, high=.085)
+        t_ = p.trousers(ease=.005, wide=0, hem=.05, sim=False); p.robe('dress', .02, .20, .44 * k * 1.0, (.08, .072, .07), short=.55, bend=1.0, under=[t_], dist=.010, top=.016 * k, arms=False); p.yoke(0); p.skin(neck | forearm); p.hair(thick=.016, curl=.0015, tail=True); p.shoes(ease=.008, high=.085)
     p.eyeballs(); p.save(os.path.join(out, name + '.npz')); print(name, 'done', round(time.time() - t, 1), 's', flush=True)
 
 
