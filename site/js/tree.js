@@ -10,7 +10,6 @@ import { addThemedTree } from './themed.js';
 const C = (l) => l.map(lin);
 const SPEC = {
   ginkgo:  { H: [6.3, 7.0], trunk: 0.44, cell: CELL.ginkgo, cols: C(['#f2cf3a', '#e9b926', '#f7de62', '#d9a21e']), bark: '#8a7660', n: 250, size: [0.5, 0.78], rk: 0.95, vk: 1.2, nb: 6 },
-  birch:   { H: [4.7, 5.5], trunk: 0.46, cell: CELL.ficus, cols: C(['#b7cf55', '#9dbb45', '#cddc74', '#86a83c']), birch: true, n: 170, size: [0.55, 0.85], rk: 0.95, vk: 1.15, nb: 5 },
   maple:   { H: [4.2, 4.8], trunk: 0.36, cell: CELL.maple, cols: C(['#d9482f', '#e8663b', '#c23a2c', '#f08a4b']), bark: '#b8aa96', n: 230, size: [0.5, 0.72], rk: 1.2, vk: 0.82, nb: 6 },
   ficus_s: { H: [4.5, 5.2], trunk: 0.46, cell: CELL.blob, cols: C(['#2f6a2e', '#3c7f37', '#27562a', '#4a8f3f']), bark: '#7a6c5c', n: 250, size: [0.5, 0.72], rk: 1.05, vk: 1.0, nb: 5 },
   ficus_m: { H: [6.1, 6.8], trunk: 0.46, cell: CELL.blob, cols: C(['#2f6a2e', '#3c7f37', '#27562a', '#4a8f3f']), bark: '#7a6c5c', n: 340, size: [0.58, 0.85], rk: 1.0, vk: 1.0, nb: 6 },
@@ -22,7 +21,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // B: {wood: MeshBatch, birch: MeshBatch, metal: MeshBatch, leaves: QuadBatch}. Returns the crown sphere for picking.
 export function addTree(t, idx, B, opts) {
   if (t.type === 'themed') return addThemedTree(t, idx, B, opts);           // the bronze column with a purple plume, see themed.js
-  if (SHOW_TREES.includes(t.type)) return addShowTree(t, idx, B, opts);   // the red, yellow, orange-trunk and green (ficus) show trees: Blender models, see redtree.js
+  if (SHOW_TREES.includes(t.type)) return addShowTree(t, idx, B, opts);   // the red, yellow, orange-trunk, green (ficus) and white birch trees: Blender models, see redtree.js
   const sp = SPEC[t.type] || SPEC.ficus_s, rnd = mulberry32(7919 * (idx + 3));
   const base = V(wx(t.p[0]), SOIL_TOP - 0.04, wz(t.p[1]));
   const H = sp.H[0] + rnd() * (sp.H[1] - sp.H[0]);
@@ -30,7 +29,7 @@ export function addTree(t, idx, B, opts) {
   const r0 = Math.max(0.055, Math.min(0.115, t.trunk * 0.5));
   const hT = H * sp.trunk, crownH = (H - hT) * 0.5 * sp.vk > R * 1.6 ? R * 1.6 : (H - hT) * 0.5;   // half height of the crown
   const cc = V(base.x, H - crownH, base.z);
-  const wood = sp.birch ? B.birch : B.wood;
+  const wood = B.wood;
   const wcol = new THREE.Color(sp.bark), bcol = new THREE.Color(sp.branch || sp.bark);
   // trunk
   let p = base.clone(), r = r0;

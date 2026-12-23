@@ -406,7 +406,7 @@ export function floraAtlas() {
   for (let i = 0; i < 85; i++) rnd();   // what the old ginkgo cell drew from the shared sequence
   // 10 the green show tree (ficus): a clump of small pointed oval leaves, 6-8 cm on the card's scale, alternate along
   // four thin stems that leave the twig at the lower middle, with shaded leaves behind; grey, the tree tints it.
-  // A clump, not a thin spray: thin sprays turn to dust beyond about 25 m. The birch borrows it until it is modelled.
+  // A clump, not a thin spray: thin sprays turn to dust beyond about 25 m. The white birch uses it too, tinted green.
   cell(CELL.ficus, () => {
     const rm = mulberry32(1010);      // its own sequence: the cells after it keep their drawing
     const sh = (k) => { const v = Math.max(0, Math.min(255, 255 * k)) | 0; return `rgb(${v},${v},${v})`; };
