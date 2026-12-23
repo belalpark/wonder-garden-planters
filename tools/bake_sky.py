@@ -2,10 +2,14 @@
 # The camera looks straight down and sees only the ground and the planter tops; planting, trees, posts and the
 # basket are hidden from the camera but still block the sky. Camera rays meet white diffuse, so each pixel is
 # the sky light arriving at that point (1.0 = open sky), stored at exposure -1 (the viewer multiplies by 2).
-# usage: python bake_sky.py <in.glb> <out.png> <resolution> <samples> [size_m]
+# usage: python bake_sky.py <in.glb> <out.png> <resolution> <samples> [size_m] [centre_x centre_z] [resolution_y]
+# (centre in the page's x and z, default 0 0; with resolution_y the picture is resolution x resolution_y and size_m
+# is its width)
 import bpy, sys, time
 glb, out, res, samples = sys.argv[1], sys.argv[2], int(sys.argv[3]), int(sys.argv[4])
 size = float(sys.argv[5]) if len(sys.argv) > 5 else 60.0
+cx, cz = (float(sys.argv[6]), float(sys.argv[7])) if len(sys.argv) > 7 else (0.0, 0.0)
+res_y = int(sys.argv[8]) if len(sys.argv) > 8 else res
 t0 = time.time()
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=glb)
@@ -55,8 +59,8 @@ for ob in bpy.data.objects:
 print('objects', len(bpy.data.objects), 'hidden from camera', hidden, flush=True)
 
 cam = bpy.data.cameras.new('top'); cam.type = 'ORTHO'; cam.ortho_scale = size; cam.clip_start = 1; cam.clip_end = 300
-ob = bpy.data.objects.new('top', cam); sc.collection.objects.link(ob); ob.location = (0, 0, 120); ob.rotation_euler = (0, 0, 0); sc.camera = ob
-sc.render.resolution_x = sc.render.resolution_y = res; sc.render.resolution_percentage = 100
+ob = bpy.data.objects.new('top', cam); sc.collection.objects.link(ob); ob.location = (cx, -cz, 120); ob.rotation_euler = (0, 0, 0); sc.camera = ob
+sc.render.resolution_x = res; sc.render.resolution_y = res_y; cam.sensor_fit = 'HORIZONTAL'; sc.render.resolution_percentage = 100
 sc.view_settings.view_transform = 'Standard'; sc.view_settings.look = 'None'; sc.view_settings.exposure = -1; sc.view_settings.gamma = 1
 sc.render.image_settings.file_format = 'PNG'; sc.render.image_settings.color_mode = 'BW'; sc.render.image_settings.color_depth = '8'
 sc.render.filepath = out

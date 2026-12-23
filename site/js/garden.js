@@ -110,12 +110,19 @@ function flatShape(ring, y) {
    img/sky.webp is a top-down bake of how much of the sky each point of the ground and of the planter tops can
    see, with the planting, trees, posts and basket in place (tools/bake_sky.py). It covers a 60 m square centred
    on the scene origin; 1.0 is open sky, stored at half value. It dims the ambient light only: the sun still comes
-   from the shadow map. Until the picture has loaded, a white pixel stands in for it. */
+   from the shadow map. Until the picture has loaded, a white pixel stands in for it.
+   img/sky_site.webp is the same bake over the whole site, 292 x 216 m centred on x 104, z -82, at 11 cm a pixel
+   (tools/export_site_sky_glb.mjs, then bake_sky.py with that frame); the rides, kiosks, booths, art and the
+   zone's edge are seen from above in it, so their own low faces are not darkened. Inside the 60 m square the finer
+   bake is used, blended over its last 2 m. */
 const SKY_BOX = new THREE.Vector3(-30, -30, 1 / 60);
-export const SKY = { value: null };
+const SITE_BOX = new THREE.Vector4(104 - 146, -82 - 108, 1 / 292, 1 / 216);
+export const SKY = { value: null }, SKY_SITE = { value: null };
 export function loadSky(small, onLoad) {
-  const px = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); px.needsUpdate = true; SKY.value = px;
-  new THREE.TextureLoader().load(small ? 'img/sky_s.webp' : 'img/sky.webp', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; SKY.value = t; if (onLoad) onLoad(); });
+  const px = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); px.needsUpdate = true; SKY.value = px; SKY_SITE.value = px;
+  const L = new THREE.TextureLoader();
+  L.load(small ? 'img/sky_s.webp' : 'img/sky.webp', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; SKY.value = t; if (onLoad) onLoad(); });
+  L.load(small ? 'img/sky_site_s.webp' : 'img/sky_site.webp', (t) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; SKY_SITE.value = t; if (onLoad) onLoad(); });
 }
 // strength 0..1; the effect fades out between heights y0 and y1, because the bake describes ground level
 export function withSky(mat, strength = 1, y0 = 1.3, y1 = 2.4) {
@@ -124,21 +131,23 @@ export function withSky(mat, strength = 1, y0 = 1.3, y1 = 2.4) {
   const prev = mat.onBeforeCompile, prevKey = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => {
     prev.call(mat, sh, r);
-    sh.uniforms.uSky = SKY; sh.uniforms.uSkyBox = { value: SKY_BOX }; sh.uniforms.uSkyK = { value: new THREE.Vector3(strength, y0, y1) };
+    sh.uniforms.uSky = SKY; sh.uniforms.uSkyBox = { value: SKY_BOX }; sh.uniforms.uSkySite = SKY_SITE; sh.uniforms.uSiteBox = { value: SITE_BOX }; sh.uniforms.uSkyK = { value: new THREE.Vector3(strength, y0, y1) };
     sh.vertexShader = 'varying vec3 vSkyP;\nvarying vec3 vSkyN;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
       { vec4 skyP = vec4( transformed, 1.0 ); vec3 skyN = objectNormal;
       #ifdef USE_INSTANCING
         skyP = instanceMatrix * skyP; skyN = mat3( instanceMatrix ) * skyN;
       #endif
       vSkyP = ( modelMatrix * skyP ).xyz; vSkyN = normalize( mat3( modelMatrix ) * skyN ); }`);
-    sh.fragmentShader = 'uniform sampler2D uSky;\nuniform vec3 uSkyBox;\nuniform vec3 uSkyK;\nvarying vec3 vSkyP;\nvarying vec3 vSkyN;\n' + sh.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+    sh.fragmentShader = 'uniform sampler2D uSky;\nuniform vec3 uSkyBox;\nuniform sampler2D uSkySite;\nuniform vec4 uSiteBox;\nuniform vec3 uSkyK;\nvarying vec3 vSkyP;\nvarying vec3 vSkyN;\n' + sh.fragmentShader.replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
       { vec3 skyN = normalize( vSkyN );
         // an upright face reads the ground just in front of it
         vec2 skyQ = vSkyP.xz + skyN.xz * ( 0.22 * ( 1.0 - abs( skyN.y ) ) );
         vec2 skyUv = vec2( ( skyQ.x - uSkyBox.x ) * uSkyBox.z, 1.0 - ( skyQ.y - uSkyBox.y ) * uSkyBox.z );
-        float skyIn = step( 0.0, skyUv.x ) * step( skyUv.x, 1.0 ) * step( 0.0, skyUv.y ) * step( skyUv.y, 1.0 );
-        float skyVis = min( 1.0, texture2D( uSky, skyUv ).r * 2.0 );
-        skyVis = mix( 1.0, skyVis, skyIn * uSkyK.x * ( 1.0 - smoothstep( uSkyK.y, uSkyK.z, vSkyP.y ) ) );
+        float skyIn = smoothstep( 0.0, 2.0 / 60.0, min( min( skyUv.x, 1.0 - skyUv.x ), min( skyUv.y, 1.0 - skyUv.y ) ) );
+        vec2 siteUv = vec2( ( skyQ.x - uSiteBox.x ) * uSiteBox.z, 1.0 - ( skyQ.y - uSiteBox.y ) * uSiteBox.w );
+        float siteIn = step( 0.0, siteUv.x ) * step( siteUv.x, 1.0 ) * step( 0.0, siteUv.y ) * step( siteUv.y, 1.0 );
+        float skyVis = mix( min( 1.0, texture2D( uSkySite, siteUv ).r * 2.0 ), min( 1.0, texture2D( uSky, skyUv ).r * 2.0 ), skyIn );
+        skyVis = mix( 1.0, skyVis, max( skyIn, siteIn ) * uSkyK.x * ( 1.0 - smoothstep( uSkyK.y, uSkyK.z, vSkyP.y ) ) );
         irradiance *= skyVis; iblIrradiance *= skyVis; radiance *= mix( 1.0, skyVis, 0.6 ); }`);
   };
   mat.customProgramCacheKey = () => 'sky|' + prevKey;
@@ -148,10 +157,36 @@ export function withSky(mat, strength = 1, y0 = 1.3, y1 = 2.4) {
 // planting cards are darkened at their feet only; everything else up to head height
 export const skyFor = (m) => (m && m.alphaTest > 0 ? withSky(m, 0.6, SOIL_TOP + 0.035, SOIL_TOP + 0.665) : withSky(m));
 
-export function makeSky() {
+/* ---- daylight (realism pass, 23-12-2026) ----
+   A clear winter afternoon over Riyadh. Open ground in the sun gets about four times the light of open ground in
+   shade, and a wall facing the sun six to eight times the light of a wall facing away, as in clear daylight (direct
+   sun against sky light). The earlier balance gave 2.3 to 1 and read as an overcast day. The ground below the
+   horizon is as dark as sunlit asphalt seen from afar, so faces turned down do not glow. Haze grows with the square
+   of the distance: clear across a planter, a light veil at 200 m, the horizon at 700 m. */
+export const LOOK = {
+  sun: 4.4, sunColor: 0xfff0dc, hemi: 0.2, hemiSky: 0xcfe0f5, hemiGround: 0x5e5a53, env: 0.36, exposure: 1.06,
+  zenith: 0x2c6bc6, horizon: 0xcadcec, below: 0x5b5852, haze: 0.003,
+};
+// the cut and irrigation views keep the sky they were tuned under
+export const CUT_SKY = { zenith: 0x2f6fc0, horizon: 0xc4d9ec, below: 0x8d8a84 };
+// The colour the sky shows at the horizon after the page's tone mapping (Khronos PBR Neutral, as three.js r170),
+// so the haze meets the sky without a seam.
+export function hazeColor() {
+  const c = new THREE.Color(LOOK.horizon), v = [c.r, c.g, c.b].map((x) => x * LOOK.exposure);
+  const lo = Math.min(...v), off = lo < 0.08 ? lo - 6.25 * lo * lo : 0.04, w = v.map((x) => x - off), peak = Math.max(...w);
+  const start = 0.8 - 0.04, D = 1 - start;
+  let o = w;
+  if (peak >= start) {
+    const np = 1 - D * D / (peak + D - start), g = 1 - 1 / (0.15 * (peak - np) + 1);
+    o = w.map((x) => x * np / peak).map((x) => x * (1 - g) + np * g);
+  }
+  return new THREE.Color().setRGB(o[0], o[1], o[2], THREE.LinearSRGBColorSpace);
+}
+
+export function makeSky(look = LOOK) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sun: { value: SUN.clone() }, zen: { value: new THREE.Color(0x2f6fc0) }, hor: { value: new THREE.Color(0xc4d9ec) }, gnd: { value: new THREE.Color(0x8d8a84) } },
+    uniforms: { sun: { value: SUN.clone() }, zen: { value: new THREE.Color(look.zenith) }, hor: { value: new THREE.Color(look.horizon) }, gnd: { value: new THREE.Color(look.below) } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: `varying vec3 vDir; uniform vec3 sun, zen, hor, gnd;
       void main(){ vec3 d = normalize(vDir); float h = d.y;
@@ -168,16 +203,16 @@ export function makeSky() {
   m.frustumCulled = false; m.renderOrder = -10;
   return m;
 }
-export const HORIZON = 0xc4d9ec;
+export const HORIZON = LOOK.horizon;
 
 export function makeLights(extent = 30, mapSize = 4096) {
-  const sun = new THREE.DirectionalLight(0xfff0d8, 3.4);
+  const sun = new THREE.DirectionalLight(LOOK.sunColor, LOOK.sun);
   sun.position.copy(SUN).multiplyScalar(140);
   sun.castShadow = true;
   const c = sun.shadow.camera; c.left = -extent; c.right = extent; c.top = extent; c.bottom = -extent; c.near = 20; c.far = 320; c.updateProjectionMatrix();
   sun.shadow.mapSize.set(mapSize, mapSize); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.2;
   sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;
-  const hemi = new THREE.HemisphereLight(0xcfe0f5, 0x8f8a80, 0.55);
+  const hemi = new THREE.HemisphereLight(LOOK.hemiSky, LOOK.hemiGround, LOOK.hemi);
   // the shadow box follows the view: centred on (cx, cz), E metres each way; at E = extent it is the box above
   const follow = (cx, cz, E) => {
     const s = Math.max(1, E / extent);
@@ -244,7 +279,7 @@ function paintShapes() {
 // Build the garden scene. kits: featured planter kits. M: material library (no clipping).
 export function buildGarden(kits, M, opts = {}) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(HORIZON, 45, 210);
+  scene.fog = new THREE.FogExp2(hazeColor().getHex(), LOOK.haze);
   const underlay = planUnderlay();
   scene.add(makeSky(), ground(M, !!opts.small), paintShapes(), underlay);
   const lights = makeLights(31, opts.shadow || 4096); scene.add(lights.sun, lights.sun.target, lights.hemi);

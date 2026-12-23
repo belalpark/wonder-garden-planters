@@ -48,7 +48,7 @@ for (const file of walk(dir)) {
 const sw = path.join(dir, 'sw.js');
 if (fs.existsSync(sw)) {
   const ahead = (rel) => /^(css|js|data)\/[^/]+\.(css|js)$/.test(rel) ||
-    /^img\/(aitco\.png|plan-band(-phone)?\.webp|layers_(960|1600)\.webp|sky(_s)?\.webp|people\.webp|photos\/[\w-]+\.webp)$/.test(rel);
+    /^img\/(aitco\.png|plan-band(-phone)?\.webp|layers_(960|1600)\.webp|sky(_site)?(_s)?\.webp|people\.webp|photos\/[\w-]+\.webp)$/.test(rel);
   const files = walk(dir).map((f) => path.relative(dir, f).split(path.sep).join('/')).filter(ahead).sort();
   const core = ['./', ...files.map((f) => f + q)];
   edit(sw, (s) => {
