@@ -1,10 +1,10 @@
-// Things that stand in or beside the planters: basket posts, the big wicker basket, benches, poles,
+// Things that stand in or beside the planters: basket posts, benches, poles,
 // kiosks. Positions come from the drawing; the forms follow the site photos and are illustrative.
 import * as THREE from 'three';
 import { SOIL_TOP, ORIGIN, wx, wz, lin, mulc } from './const.js';
 import { CELL } from './tex.js';
 import { mulberry32 } from './geo.js';
-import { QuadBatch, MeshBatch } from './batch.js';
+import { MeshBatch } from './batch.js';
 import STANDS from '../data/stands.js';
 import { tuft, blooms, GREEN } from './flora.js';
 
@@ -133,51 +133,6 @@ export function addSupportLite(s, idx, B) {
   });
 }
 
-// The big wicker flower basket. Returns a Group; local origin at the centre of its base.
-export function bigBasket(M) {
-  const g = new THREE.Group(), rnd = mulberry32(4242), zk = 0.78;
-  const scaleUV = (geom, su, sv) => { const u = geom.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * su, u.getY(i) * sv); return geom; };
-  const prof = [[0.05, 0], [0.7, 0], [0.86, 0.3], [0.98, 0.65], [1.05, 1.0], [1.0, 1.02]].map((p) => new THREE.Vector2(p[0], p[1]));
-  const body = new THREE.Mesh(scaleUV(new THREE.LatheGeometry(prof, 44), 9, 3), M.wicker);
-  body.scale.z = zk;
-  const rim = new THREE.Mesh(scaleUV(new THREE.TorusGeometry(1.03, 0.075, 10, 56), 18, 1.5).rotateX(Math.PI / 2), M.wicker);
-  rim.position.y = 1.0; rim.scale.z = zk;
-  const foot = new THREE.Mesh(scaleUV(new THREE.TorusGeometry(0.71, 0.06, 8, 44), 14, 1.5).rotateX(Math.PI / 2), M.wicker);
-  foot.position.y = 0.05; foot.scale.z = zk;
-  const pts = [];
-  for (let i = 0; i <= 24; i++) { const a = Math.PI * i / 24; pts.push(V(-Math.cos(a) * 1.03, 1.0 + Math.sin(a) * 1.55, 0)); }
-  const curve = new THREE.CatmullRomCurve3(pts);
-  const handle = new THREE.Mesh(scaleUV(new THREE.TubeGeometry(curve, 48, 0.065, 9), 16, 1.5), M.wicker);
-  for (const m of [body, rim, foot, handle]) { m.castShadow = m.receiveShadow = true; g.add(m); }
-  // painted panel on the front
-  const panel = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.56), M.panel);
-  panel.position.set(0, 0.56, 0.955 * zk + 0.012); panel.rotation.x = -0.27; panel.castShadow = false; g.add(panel);
-  // flowers: a heaped dome, a wrapped handle, vines over the rim
-  const q = new QuadBatch();
-  const mix = [C(['#e02a3e', '#c9142c']), C(['#f06a9a', '#f58fb3']), C(['#f7f4ee']), C(['#f5a52a', '#f5c21b']), C(['#7a3fb8'])];
-  for (let i = 0; i < 46; i++) {
-    const a = rnd() * 6.283, rr = Math.sqrt(rnd()) * 0.9, x = Math.cos(a) * rr, z = Math.sin(a) * rr * zk, y = 0.98 + (1 - rr * rr) * 0.42;
-    tuft(q, [x, y - 0.08, z], 3, 0.42, 0.34, CELL.leaf, mulc(GREEN.dark, 0.6), GREEN.mid, rnd, 0.7);
-    const cols = mix[Math.floor(rnd() * mix.length)];
-    blooms(q, [x, y, z], 0.14, 0.2, 5, 0.14, rnd() < 0.6 ? CELL.rose : CELL.petunia, cols, rnd, 0.4);
-  }
-  for (let i = 0; i < 26; i++) {
-    const a = (i / 26) * 6.283, ox = Math.cos(a), oz = Math.sin(a), h = 0.3 + rnd() * 0.4, purple = i % 5 === 0;
-    q.card([ox * 1.09, 1.03 - h, oz * 1.09 * zk], [0, 1, 0], [-oz, 0, ox], 0.42, h, CELL.trail, purple ? GREEN.purple : mulc(GREEN.lime, 1.05), purple ? GREEN.purpleDeep : GREEN.limeDeep, 0.3, [ox, 0, oz]);
-  }
-  for (let i = 2; i < 47; i++) {
-    const p = curve.getPoint(i / 48), t = curve.getTangent(i / 48), cols = mix[i % 3];
-    for (let k = 0; k < 3; k++) {
-      const a = rnd() * 6.283, nx = Math.cos(a) * t.y, ny = -Math.cos(a) * t.x, nz = Math.sin(a), l = Math.hypot(nx, ny, nz) || 1, n = [nx / l, ny / l, nz / l];
-      const pos = [p.x + n[0] * 0.09, p.y + n[1] * 0.09, p.z + n[2] * 0.09];
-      if (k === 0) q.disc(pos, n, 0.3, rnd() * 6.283, CELL.blob, mulc(GREEN.mid, 0.8 + rnd() * 0.3), 0.2);
-      else q.disc(pos, n, 0.15 + rnd() * 0.05, rnd() * 6.283, rnd() < 0.5 ? CELL.rose : CELL.petunia, mulc(cols[Math.floor(rnd() * cols.length)], 0.9 + rnd() * 0.2), 0.2);
-    }
-  }
-  const fl = new THREE.Mesh(q.build(), M.floraFree); fl.castShadow = fl.receiveShadow = true; g.add(fl);
-  return g;
-}
-
 const SLAT = new THREE.BoxGeometry(1.7, 0.028, 0.075);
 export function addBench(b, B) {
   const wood = new THREE.Color(0x9a6a42), m = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), b.rot), c = V(wx(b.p[0]), 0, wz(b.p[1]));
@@ -189,29 +144,58 @@ export function addBench(b, B) {
 }
 
 // The drawing's AVL blocks: 'AVL POLE 4M' (p4), 'AVL TOWER 10m' (t10) and 'AVL TOWER 12m' (t12), in planters or on
-// the ground. A pole: a 4 m lamp post with two lamps. A tower: a dark mast of the drawing's height with lights and
-// a loudspeaker at the head, as the masts in the site photos; the head is illustrative.
+// the ground. A pole: a 4 m lamp post as in the site photo of 20 Dec 2026 (upload 7825a418): a dark green post,
+// thicker below a ring at about 0.9 m, two old-style lanterns on scrolled arms and a box loudspeaker between them.
+// The 4 m is the drawing's; the other sizes are read off the photo against it. Which way each one turns is not
+// drawn. A tower: a dark mast of the drawing's height with lights and a loudspeaker at the head, as the masts in
+// the site photos; the head is illustrative.
+const POST = new THREE.Color(0x1c2620), IRON = new THREE.Color(0x15191a), GLASS = new THREE.Color(0xf3e3bd);
+let _lamp = null;
+function lampPost() {
+  if (_lamp) return _lamp;
+  const mb = new MeshBatch(), I = new THREE.Matrix4(), at = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+  const post = lathe([[0.1, 0], [0.1, 0.05], [0.066, 0.09], [0.064, 0.84], [0.084, 0.85], [0.084, 0.885], [0.052, 0.9], [0.048, 3.36], [0.085, 3.37], [0.085, 3.46], [0.001, 3.46]], 10);
+  mb.add(post, I, POST);
+  mb.add(new THREE.BoxGeometry(0.4, 0.56, 0.3), at(0, 3.72, 0.1), IRON);
+  mb.bar(V(0, 3.4, -0.05), V(0, 3.98, -0.05), 0.04, 0.03, POST, 6);
+  for (const s of [-1, 1]) {
+    const x = s * 0.4;
+    const arm = [[0, 3.62], [0.1, 3.86], [0.24, 3.99], [0.37, 3.97], [0.4, 3.88]].map((p) => V(p[0] * s, p[1], -0.05));
+    mb.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(arm), 10, 0.014, 5), I, IRON);
+    // the lantern hangs from the arm: finial, roof, six-sided glass narrowing downward, base and drop
+    const prof = [[[0.001, 3.92], [0.018, 3.9], [0.02, 3.87], [0.05, 3.85], [0.14, 3.775], [0.14, 3.755]], [[0.12, 3.755], [0.075, 3.5]], [[0.075, 3.5], [0.09, 3.49], [0.05, 3.45], [0.02, 3.42], [0.025, 3.4], [0.001, 3.37]]];
+    prof.forEach((p, i) => mb.add(lathe(p.slice().reverse(), 6), at(x, 0, -0.05), i === 1 ? GLASS : IRON));
+    for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; mb.bar(V(x + Math.sin(a) * 0.077, 3.5, -0.05 + Math.cos(a) * 0.077), V(x + Math.sin(a) * 0.122, 3.76, -0.05 + Math.cos(a) * 0.122), 0.007, 0.007, IRON, 3); }
+  }
+  return (_lamp = mb.build());
+}
 export function addPole(p, B, y0 = SOIL_TOP) {
   if (p.k === 't10' || p.k === 't12') return addMast(p, B, y0);
-  const b = V(wx(p.p[0]), y0 - 0.03, wz(p.p[1])), t = b.clone().add(V(0, 4, 0));
-  B.bar(b, t, 0.05, 0.04, BLACK, 10);
-  B.bar(t.clone().add(V(-0.35, -0.08, 0)), t.clone().add(V(0.35, -0.08, 0)), 0.02, 0.02, BLACK, 6);
-  const lamp = new THREE.BoxGeometry(0.16, 0.1, 0.2), m = new THREE.Matrix4();
-  for (const x of [-0.35, 0.35]) { m.compose(t.clone().add(V(x, -0.15, 0.05)), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.5, 0, 0)), V(1, 1, 1)); B.add(lamp, m, BLACK); }
+  B.add(lampPost(), new THREE.Matrix4().makeTranslation(wx(p.p[0]), y0 - 0.03, wz(p.p[1])), null);
 }
 
 const MAST = new THREE.Color(0x2c3833), HEAD = new THREE.Color(0x16191b);
 const MAST_FOOT = new THREE.CylinderGeometry(0.32, 0.32, 0.35, 8), LAMP = new THREE.CylinderGeometry(0.12, 0.16, 0.32, 10), SPEAKER = new THREE.BoxGeometry(0.34, 0.6, 0.32);
+const YOKE = new THREE.BoxGeometry(0.26, 0.12, 0.24), FLOOD = new THREE.BoxGeometry(0.22, 0.16, 0.1), RED_LIGHT = new THREE.Color(0xc8231c);
 function addMast(p, B, y0) {
   const H = p.k === 't12' ? 12 : 10, b = V(wx(p.p[0]), y0 - 0.03, wz(p.p[1])), t = b.clone().add(V(0, H, 0));
   const m = new THREE.Matrix4(), q = new THREE.Quaternion();
   m.compose(b.clone().add(V(0, 0.175, 0)), q, V(1, 1, 1)); B.add(MAST_FOOT, m, MAST);
   B.bar(b, t, 0.13, 0.08, MAST, 10);
-  const arm = 0.75;
-  B.bar(t.clone().add(V(-arm, -0.25, 0)), t.clone().add(V(arm, -0.25, 0)), 0.04, 0.04, MAST, 6);
-  q.setFromEuler(new THREE.Euler(0.7, 0, 0));
-  for (const x of [-arm, -arm / 3, arm / 3, arm]) { m.compose(t.clone().add(V(x, -0.45, 0.06)), q, V(1, 1, 1)); B.add(LAMP, m, HEAD); }
-  m.compose(t.clone().add(V(0, -1.2, 0.2)), q.identity(), V(1, 1, 1)); B.add(SPEAKER, m, HEAD);
+  // two crossarms with moving-head lights standing on them, red floods below the upper one, and a loudspeaker, as on
+  // the mast behind the big basket (upload 56ee17b8); how many each mast carries is an estimate
+  for (const [y, arm, n] of [[-0.55, 0.8, 4], [-1.75, 0.55, 2]]) {
+    B.bar(t.clone().add(V(-arm, y, 0)), t.clone().add(V(arm, y, 0)), 0.035, 0.035, HEAD, 6);
+    B.bar(t.clone().add(V(-arm, y - 0.22, 0)), t.clone().add(V(arm, y - 0.22, 0)), 0.025, 0.025, HEAD, 4);
+    for (let i = 0; i < n; i++) {
+      const x = -arm + (i + 0.5) * 2 * arm / n;
+      q.setFromEuler(new THREE.Euler((i % 2 ? 0.25 : -0.15), 0, (i % 3 - 1) * 0.2));
+      m.compose(t.clone().add(V(x, y + 0.36, 0)), q, V(1, 1.5, 1)); B.add(LAMP, m, HEAD);
+      m.compose(t.clone().add(V(x, y + 0.08, 0)), q.identity(), V(1, 1, 1)); B.add(YOKE, m, HEAD);
+    }
+  }
+  for (const x of [-0.6, 0.6]) { q.setFromEuler(new THREE.Euler(0.6, 0, 0)); m.compose(t.clone().add(V(x, -0.92, 0.08)), q, V(1, 1, 1)); B.add(FLOOD, m, RED_LIGHT); }
+  m.compose(t.clone().add(V(0, -2.5, 0.2)), q.identity(), V(1, 1, 1)); B.add(SPEAKER, m, HEAD);
 }
 
 // plain massing for a kiosk footprint

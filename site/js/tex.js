@@ -177,23 +177,6 @@ export function wallSection() {
   return texFrom(cv, { mip: true });
 }
 
-export function wicker() {
-  const S = 512, cv = canvas(S, S), g = cv.getContext('2d');
-  g.fillStyle = '#7a5a2e'; g.fillRect(0, 0, S, S);
-  const cols = 16, rows = 32, cw = S / cols, rh = S / rows;
-  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const over = (r + c) % 2 === 0;
-    const x = c * cw, y = r * rh;
-    const grad = g.createLinearGradient(0, y, 0, y + rh);
-    if (over) { grad.addColorStop(0, '#b98f4c'); grad.addColorStop(0.45, '#e9c77f'); grad.addColorStop(1, '#a57a3c'); }
-    else { grad.addColorStop(0, '#8c6a36'); grad.addColorStop(0.5, '#b78d4b'); grad.addColorStop(1, '#7d5d2d'); }
-    g.fillStyle = grad;
-    const inset = over ? 0 : cw * 0.22;
-    g.beginPath(); g.roundRect(x - cw * 0.5 + inset, y + 1, cw * 2 - inset * 2, rh - 2, rh * 0.45); g.fill();
-  }
-  return { map: texFrom(cv, { repeat: [1, 1] }) };
-}
-
 export function bark() {
   const S = 256, n = makeNoise(81), rnd = mulberry32(82);
   const H = new Float32Array(S * S);
@@ -528,20 +511,6 @@ export function floraAtlas() {
   g.putImageData(img, 0, 0);
   const t = texFrom(cv, { aniso: 4 });
   return t;
-}
-
-// The painted panel on the big basket: a few stylised flowers on a pale ground.
-export function basketPanel() {
-  const S = 256, cv = canvas(S, S), g = cv.getContext('2d');
-  g.fillStyle = '#ecdcae'; g.fillRect(0, 0, S, S);
-  g.strokeStyle = '#c9a866'; g.lineWidth = 6; g.strokeRect(5, 5, S - 10, S - 10);
-  const stem = (x0, y0, x1, y1) => { g.strokeStyle = '#4f7d3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo((x0 + x1) / 2 + 12, (y0 + y1) / 2, x1, y1); g.stroke(); };
-  const fl = (x, y, r, c1, c2) => { for (let i = 0; i < 5; i++) { const a = (i / 5) * 6.283 - 1.57; g.fillStyle = c1; g.beginPath(); g.ellipse(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.55, r * 0.42, a, 0, 6.3); g.fill(); } g.fillStyle = c2; g.beginPath(); g.arc(x, y, r * 0.3, 0, 6.3); g.fill(); };
-  const lf = (x, y, a) => { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#5b9146'; g.beginPath(); g.ellipse(0, -16, 8, 18, 0, 0, 6.3); g.fill(); g.restore(); };
-  stem(128, 220, 108, 120); stem(128, 220, 158, 104); stem(128, 220, 132, 70);
-  lf(118, 180, -0.9); lf(140, 170, 0.9); lf(112, 150, -1.2); lf(150, 140, 1.1);
-  fl(104, 112, 26, '#e86f8c', '#f3c94b'); fl(160, 98, 30, '#f08a72', '#f3c94b'); fl(132, 62, 20, '#e86f8c', '#f6dd7a');
-  return texFrom(cv);
 }
 
 // Soft round blob, used for contact shadows and the water spray sprite.

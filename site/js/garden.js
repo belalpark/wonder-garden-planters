@@ -10,7 +10,8 @@ import { buildPlanterGeometry, planterMeshes, maskTexture, hullGeom } from './pl
 import { DROP } from './wallmodel.js';
 import { makeDesign, plantPlanter } from './flora.js';
 import { addTree } from './tree.js';
-import { addSupport, bigBasket, addBench, addPole } from './props.js';
+import { addSupport, addBench, addPole } from './props.js';
+import { buildSculptures, sculptureKeepOut } from './sculptures.js';
 import { buildWhole } from './whole.js';
 import { buildFair } from './fair.js';
 import { buildSite, zoneMask, zoneGround } from './site.js';
@@ -18,9 +19,6 @@ import { buildLife } from './life.js';
 
 export const DATA = G;
 export const FEATURED = G.featured;
-// The big basket stands where the drawing tags art installation FG-AI02, at the south end of P03.
-// Its form follows the site photos; the tag does not say what the installation is.
-export const BASKET = { planter: 'P03', p: [-102.05, -82.55], r: 1.25 };
 
 const near = (a, b, d) => Math.hypot(a[0] - b[0], a[1] - b[1]) < d;
 
@@ -37,13 +35,13 @@ export function makeKit(id) {
   const supports = G.supports.map((s, i) => ({ s, i })).filter((o) => o.s.pl === idx);
   const poles = G.poles.filter((p) => pointInPoly(p.p[0], p.p[1], pl.outer));
   const keepOut = trees.map((ti) => ({ p: G.trees[ti].p, r: 0.3 })).concat(supports.map((o) => ({ p: o.s.p, r: 0.15 })), poles.map((p) => ({ p: p.p, r: 0.15 })));
-  if (BASKET.planter === id) keepOut.push({ p: BASKET.p, r: BASKET.r });
+  keepOut.push(...sculptureKeepOut(id));
   const design = makeDesign(pl, field, trees.map((ti) => G.trees[ti]), keepOut);
   const geo = buildPlanterGeometry(pl, field);
   const mulchMask = maskTexture(field, (x, y) => 1 - design.lawnK(x, y));
-  const q = new QuadBatch(), mb = new MeshBatch();
-  plantPlanter(pl, design, q, mb, null);
-  return { id, idx, pl, field, design, geo, mulchMask, flora: q.build(), solids: mb.empty() ? null : mb.build(), trees, supports, poles, notes };
+  const q = new QuadBatch();
+  plantPlanter(pl, design, q);
+  return { id, idx, pl, field, design, geo, mulchMask, flora: q.build(), trees, supports, poles, notes };
 }
 
 export function buildTrees(indices) {
@@ -258,7 +256,6 @@ export function buildGarden(kits, M, opts = {}) {
     const extra = kitMaterials(kit, M), grp = new THREE.Group();
     const pm = planterMeshes(kit.geo, M, extra, opts.small ? 3 : 2); grp.add(pm.grp); grp.position.y = -DROP;
     grp.add(shadowed(new THREE.Mesh(kit.flora, M.floraFree)));
-    if (kit.solids) grp.add(shadowed(new THREE.Mesh(kit.solids, M.matte)));
     const tr = buildTrees(kit.trees);
     if (tr.wood) grp.add(shadowed(new THREE.Mesh(tr.wood, M.bark)));
     if (tr.birch) grp.add(shadowed(new THREE.Mesh(tr.birch, M.birch)));
@@ -278,10 +275,6 @@ export function buildGarden(kits, M, opts = {}) {
     ring.visible = false; scene.add(ring);
     items[kit.id] = { grp, ring, trees: tr.info };
   }
-  // the big basket
-  const bk = bigBasket(M); bk.position.set(wx(BASKET.p[0]), SOIL_TOP - DROP - 0.03, wz(BASKET.p[1])); bk.scale.setScalar(0.92); scene.add(bk);
-  { const s = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 8), new THREE.MeshBasicMaterial()); s.position.set(bk.position.x, 2.2 - DROP, bk.position.z); s.updateMatrixWorld(); s.userData.id = BASKET.planter; pick.push(s); }
-
   // the benches of the drawing
   const bb = new MeshBatch();
   for (const b of G.benches) addBench(b, bb);
@@ -311,6 +304,10 @@ export function buildGarden(kits, M, opts = {}) {
     const whole = await buildWhole({ M, makeKit, kitMaterials, buildSupports, small: !!opts.small, contactRamp: contactRamp() });
     whole.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m, DROP); });
     scene.add(whole.group); pick.push(...whole.pick); garden.whole = whole;
+    // the art installations that a photo shows
+    const art = buildSculptures(M, !!opts.small);
+    art.group.traverse((o) => { if (o.isMesh) skyFor(o.material, DROP); });
+    scene.add(art.group); pick.push(...art.pick);
     // the rides, kiosks and game booths of the drawing
     const fair = await buildFair({ small: !!opts.small });
     fair.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m, DROP); });

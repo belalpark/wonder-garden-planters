@@ -93,7 +93,6 @@ export function makeDetail(kits, T) {
     for (const m of Object.values(extra)) skyFor(m);
     const pm = planterMeshes(kit.geo, M, extra, 2, SECTION_WALL); grp.add(pm.grp);
     const fl = new THREE.Mesh(kit.flora, M.flora); fl.castShadow = fl.receiveShadow = true; grp.add(fl);
-    if (kit.solids) { const m = new THREE.Mesh(kit.solids, M.matteClip); m.castShadow = m.receiveShadow = true; grp.add(m); }
     const add = (geom, mat) => { if (!geom) return; const m = new THREE.Mesh(geom, mat); m.castShadow = m.receiveShadow = true; grp.add(m); };
     const tr = buildTrees(kit.trees.filter((ti) => inBlock(DATA.trees[ti].p, 0.35)));
     add(tr.wood, M.bark); add(tr.birch, M.birch); add(tr.metal, M.metal); add(tr.leaves, M.floraFree);

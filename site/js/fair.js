@@ -13,9 +13,9 @@
 // speeds and timings are not from the drawing or the operators.
 import * as THREE from 'three';
 import G from '../data/garden.js';
-import { SOIL_TOP, wx, wz, offsetRing } from './const.js';
+import { SOIL_TOP, ORIGIN, wx, wz, offsetRing } from './const.js';
 import { MeshBatch } from './batch.js';
-import { polyArea, pointInPoly } from './geo.js';
+import { polyArea, pointInPoly, distToRing } from './geo.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const UP = V(0, 1, 0);
@@ -763,6 +763,7 @@ function stand(K, fp, kind, h, accent) {
   const along = toward[0] * Math.cos(a) + toward[1] * Math.sin(a), across = -toward[0] * Math.sin(a) + toward[1] * Math.cos(a);
   // front side: (fu, fv) unit in the local frame, opposite the planter
   const fu = Math.abs(along) > Math.abs(across) ? -Math.sign(along) : 0, fv = fu ? 0 : -Math.sign(across || 1);
+  if (kind === 'fb') return foodStand(K, cx, cy, w, d, a, h);
   const body = kind === 'game' ? col(0xf4efe6) : KIOSK[kind], H = h - 0.6;
   if (kind === 'game') {
     // three walls, a counter, a striped awning
@@ -789,6 +790,60 @@ function stand(K, fp, kind, h, accent) {
   box(K.paint, f(0, 0, H + 0.07), w + 0.5, 0.14, d + 0.5, WHT, a);
   box(K.paint, f(fu * (w / 2 + 0.2), fv * (d / 2 + 0.2), H + 0.42), fu ? 0.08 : w * 0.86, 0.6, fu ? d * 0.86 : 0.08, col(0xf0e6c8), a);
   return { c: [cx, cy], r: Math.max(w, d) * 0.7, h, ...face(cx, cy, a, fu, fv, w, d) };
+}
+
+// The twelve food stands stand in a ring in the drawing. The site photo of 20 Dec 2026 (upload 7825a418, taken from
+// P31 toward F&B05 and F&B06) shows two of them: green boxes with a flat top, fronts toward the middle of the ring,
+// a window narrower at its top, a long counter on curved gold brackets, a gold band with an eight-sided sign and
+// two wall lamps. Heights are read off the counter (taken as 1.1 m); the shops' names are left out. The other ten
+// are taken to be alike.
+const FOOD_MID = [82.35, 57.45], TRIM = col(0xa98249), CREAM = col(0xf1ead9), GREEN_BOX = col(0x1c6a52);
+const poly = (pts, depth) => { const s = new THREE.Shape(); pts.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); s.closePath(); return new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }); };
+const eight = (w, h, c) => [[-w / 2 + c, -h / 2], [w / 2 - c, -h / 2], [w / 2, -h / 2 + c], [w / 2, h / 2 - c], [w / 2 - c, h / 2], [-w / 2 + c, h / 2], [-w / 2, h / 2 - c], [-w / 2, -h / 2 + c]];
+const FOOD = {
+  window: poly([[-1.5, 1.22], [1.5, 1.22], [1.32, 2.3], [-1.32, 2.3]], 0.04), sash: GB,
+  sign: poly(eight(2.9, 0.98, 0.26), 0.12), board: poly(eight(2.6, 0.7, 0.2), 0.15),
+  bracket: new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0.1, 0.03), V(0, 0.65, 0.05), V(0, 0.92, 0.14), V(0, 1.08, 0.36)]), 8, 0.035, 4),
+};
+function foodStand(K, cx, cy, w, d, a, h) {
+  const to = Math.atan2(FOOD_MID[1] - cy, FOOD_MID[0] - cx), k = Math.round((to - a) / (Math.PI / 2)), out = a + k * Math.PI / 2;   // the side that faces the middle
+  const c = Math.cos(out), s = Math.sin(out), W = k % 2 ? w : d, D = k % 2 ? d : w, rot = out + Math.PI / 2;
+  // local frame of the front: u to the right as seen from the ring, n out of the wall, y up
+  const at = (u, y, n) => W3([cx + c * (D / 2 - 0.05 + n) - s * u, cy + s * (D / 2 - 0.05 + n) + c * u], y);
+  const add = (g, u, y, n, col_, sx = 1, sy = 1, sz = 1) => put(K.paint, g, at(u, y, n), sx, sy, sz, col_, rot);
+  box(K.paint, W3([cx, cy], h / 2), W - 0.1, h, D - 0.1, GREEN_BOX, rot);
+  box(K.paint, W3([cx, cy], h + 0.02), W - 0.02, 0.06, D - 0.02, col(0x174f3f), rot);
+  add(FOOD.window, 0, 0, 0, col(0x15191b));
+  for (const u of [-0.45, 0.45]) add(GB, u, 1.76, 0.045, col(0x2b3032), 0.05, 1.08, 0.03);
+  add(GB, 0, 1.13, 0.24, GREEN_BOX, W + 0.2, 0.06, 0.5);
+  add(GB, 0, 1.05, 0.02, TRIM, W, 0.07, 0.04);
+  for (const u of [-W * 0.24, W * 0.24]) add(FOOD.bracket, u, 0, 0, TRIM);
+  add(GB, 0, h - 0.72, 0.03, TRIM, W, 0.34, 0.07);
+  add(FOOD.sign, 0, h - 0.72, 0, TRIM); add(FOOD.board, 0, h - 0.72, 0, CREAM);
+  for (const u of [-1.85, 1.85]) { add(GB, u, h - 0.7, 0.14, col(0x17191a), 0.13, 0.24, 0.13); add(GB, u, h - 0.7, 0.14, col(0xf4e2b4), 0.09, 0.15, 0.14); }
+  return { c: [cx, cy], r: Math.max(w, d) * 0.7, h, front: [cx + c * D / 2, cy + s * D / 2], out: [c, s], width: W };
+}
+
+// What the same photo shows in front of the food stands: picnic tables of brown wood, and short queue lanes of black
+// posts with belts. The drawing has neither, so how many there are and where they stand is an estimate.
+const WOOD = [col(0x8f5a37), col(0x9b6540), col(0x84502f)], POSTC = col(0x1a1b1d);
+function picnicTable(K, c, a) {
+  const f = frame(c, a), B = K.paint, L = 1.8;
+  for (let i = 0; i < 5; i++) box(B, f(0, -0.3 + i * 0.15, 0.74), L, 0.04, 0.135, WOOD[i % 3], a);
+  for (const v of [-0.68, 0.68]) for (const e of [-0.075, 0.075]) box(B, f(0, v + e, 0.44), L, 0.04, 0.135, WOOD[e > 0 ? 1 : 2], a);
+  for (const u of [-0.62, 0.62]) {
+    for (const v of [-1, 1]) bar(B, f(u, v * 0.72, 0), f(u, v * 0.26, 0.72), 0.045, WOOD[0], 4);
+    bar(B, f(u, -0.78, 0.4), f(u, 0.78, 0.4), 0.04, WOOD[2], 4); bar(B, f(u, -0.36, 0.7), f(u, 0.36, 0.7), 0.035, WOOD[2], 4);
+  }
+  return [[-0.9, -0.8], [0.9, -0.8], [0.9, 0.8], [-0.9, 0.8]].map(([u, v]) => { const p = f(u, v); return [p.x + ORIGIN[0], ORIGIN[1] - p.z]; });
+}
+function queueLane(K, s) {
+  const r = [-s.out[1], s.out[0]], at = (u, n) => [s.front[0] + r[0] * u + s.out[0] * n, s.front[1] + r[1] * u + s.out[1] * n];
+  for (const u of [0.7, 1.75]) for (let i = 0; i < 3; i++) {
+    const p = at(u, 1.1 + i * 1.3);
+    cyl(K.steel, W3(p), 0.16, 0.025, POSTC, GC8); cyl(K.steel, W3(p), 0.03, 0.95, POSTC, GC8);
+    if (i) { const q = at(u, 1.1 + (i - 1) * 1.3); bar(K.paint, W3(p, 0.88), W3(q, 0.88), 0.02, POSTC, 4); }
+  }
 }
 
 // ---------------- building it all ----------------
@@ -836,6 +891,15 @@ export async function buildFair(H = {}) {
     const id = 'k:' + k.code; prism(id, k.fp, s.h + 0.3);
     items.push({ id, c: W3(s.c, 1), r: s.r, h: s.h, name: k.code, kind: k.kind, fp: k.fp, front: s.front, out: s.out, width: s.width });
     blocks.push(clean(k.fp));
+    if (k.kind === 'fb') {
+      queueLane(K, s);
+      const r = [-s.out[1], s.out[0]], tilt = Math.atan2(r[1], r[0]);
+      for (const [u, n] of [[-1.3, 5.4], [1.5, 6.6]]) {
+        const c = [s.front[0] + r[0] * u + s.out[0] * n, s.front[1] + r[1] * u + s.out[1] * n];
+        if (G.planters.some((p) => pointInPoly(c[0], c[1], p.outer) || distToRing(c[0], c[1], p.outer) < 1.6) || G.benches.some((b) => Math.hypot(b.p[0] - c[0], b.p[1] - c[1]) < 1.8)) continue;
+        blocks.push(picnicTable(K, c, tilt + (u > 0 ? 0.2 : -0.12)));
+      }
+    }
   }
   G.games.forEach((g, i) => {
     const s = stand(K, g.fp, 'game', STAND_KIND.game.h, [RED, BLU, PUR, ORG, GRN, PINK, TEAL][i % 7]);
