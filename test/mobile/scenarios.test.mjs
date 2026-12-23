@@ -48,6 +48,16 @@ await run('arrows', async (context) => {
   expect(await screenNo(page) === 1 && last === 0, 'did not come back to the first screen');
 }, { context: { reducedMotion: 'reduce' } });
 
+// the cover is one full screen in both languages: nothing cut off, and one press leaves it
+await run('cover-fits', async (context) => {
+  const { page } = await openPhone(context, srv.url);
+  for (const lang of ['ar', 'en']) {
+    if (lang === 'en') { await page.evaluate(() => document.getElementById('lang').click()); await sleep(400); }
+    const [cover, screen] = await page.evaluate(() => [document.getElementById('s-cover').offsetHeight, document.querySelector('.app').clientHeight]);
+    expect(cover <= screen, `${lang}: the cover is ${cover} px on a screen of ${screen} px`);
+  }
+});
+
 // two quick presses go two screens, and land on the start of the second
 await run('double-press', async (context) => {
   const { page, errors } = await openPhone(context, srv.url);

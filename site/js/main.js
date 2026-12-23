@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { makeTextures, makeMaterials } from './mat.js';
-import { makeKit, buildGarden, makeSky, loadSky, FEATURED, DATA } from './garden.js';
+import { makeKit, buildGarden, makeSky, loadSky, FEATURED, DATA, LOOK, CUT_SKY } from './garden.js';
 import { uniqueTrees } from './whole.js';
 import { opened, closed } from './back.js';
 import { makeDetail } from './detail.js';
@@ -30,9 +30,9 @@ const wrap = (a) => a - 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
 const state = { sel: 'P02', layer: 'wall' };
 const hook = { clock: null };   // automated checks set hook.clock to hold the watering run at one moment
 
-function makeRenderer(canvas, alpha) {
+function makeRenderer(canvas, alpha, exposure = 1) {
   const r = new THREE.WebGLRenderer({ canvas, antialias: true, alpha, powerPreference: 'high-performance' });
-  r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = 1.0;
+  r.toneMapping = THREE.NeutralToneMapping; r.toneMappingExposure = exposure;
   r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
   if (alpha) r.setClearColor(0x000000, 0);
   return r;
@@ -44,7 +44,7 @@ async function start(saved) {
   const loader = $('#loader'), pause = () => new Promise((r) => setTimeout(r, 0));
   const gCanvas = $('#g'), gardenEl = $('.garden');
   let gR, dR;
-  try { gR = makeRenderer(gCanvas, false); dR = makeRenderer(document.createElement('canvas'), true); }
+  try { gR = makeRenderer(gCanvas, false, LOOK.exposure); dR = makeRenderer(document.createElement('canvas'), true); }
   catch (e) { loader.textContent = t('glFail'); }
   if (dR) { dR.localClippingEnabled = true; dR.setPixelRatio(1); }
   const small = Math.min(screen.width, screen.height) < 700 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
@@ -62,8 +62,8 @@ async function start(saved) {
   const detail = makeDetail(kits, T);
   for (const [r, sc] of [[gR, garden.scene], [dR, detail.scene]]) {
     if (!r) continue;
-    const pm = new THREE.PMREMGenerator(r), es = new THREE.Scene(); es.add(makeSky());
-    sc.environment = pm.fromScene(es, 0, 1, 2500).texture; sc.environmentIntensity = sc === garden.scene ? 0.7 : 0.85; pm.dispose();
+    const pm = new THREE.PMREMGenerator(r), es = new THREE.Scene(); es.add(makeSky(sc === garden.scene ? LOOK : CUT_SKY));
+    sc.environment = pm.fromScene(es, 0, 1, 2500).texture; sc.environmentIntensity = sc === garden.scene ? LOOK.env : 0.85; pm.dispose();
   }
 
   // ---------------- the garden ----------------
@@ -197,7 +197,7 @@ async function start(saved) {
   function viewChanged() {
     const d = gCam.position.distanceTo(gCtl.target), fog = garden.scene.fog;
     const k = Math.max(1, d / Math.max(20, HOME.pos.distanceTo(HOME.target)));
-    fog.near = 45 * k; fog.far = 210 * k;
+    fog.density = LOOK.haze / k;
     const np = THREE.MathUtils.clamp(d * 0.004, 0.3, 3);
     if (Math.abs(np - gCam.near) > 0.02) { gCam.near = np; gCam.updateProjectionMatrix(); }
     const E = Math.min(230, 31 * k);
@@ -840,7 +840,7 @@ async function start(saved) {
   // the other planters arrive a moment after the first picture
   if (gR) setTimeout(() => garden.buildRest().then(() => { lodPending = true; gDirty = true; garden.lights.sun.shadow.needsUpdate = true; }, (e) => console.error('whole plan', e)), 0);
   // hooks for automated checks
-  Object.assign(hook, { state, sim, select, begin, stopNow, tick, rest, finish, pickLayer, tour, tp, flyToWall, views: { cut: VC, water: VW }, gCam, gCtl, detail, garden, kits, HOME, WHOLE, goView, showCard, closeCard, viewChanged, hit, numAt, lifeStep: (dt) => { if (garden.life) { garden.life.step(dt); lifeShadow(); } }, setDirty: () => { gDirty = true; for (const V of VIEWS) V.dirty = true; }, draw: () => { drawGarden(); for (const V of VIEWS) renderView(V); placeKeys(); } });
+  Object.assign(hook, { gR, state, sim, select, begin, stopNow, tick, rest, finish, pickLayer, tour, tp, flyToWall, views: { cut: VC, water: VW }, gCam, gCtl, detail, garden, kits, HOME, WHOLE, goView, showCard, closeCard, viewChanged, hit, numAt, lifeStep: (dt) => { if (garden.life) { garden.life.step(dt); lifeShadow(); } }, setDirty: () => { gDirty = true; for (const V of VIEWS) V.dirty = true; }, draw: () => { drawGarden(); for (const V of VIEWS) renderView(V); placeKeys(); } });
   window.__app = hook;
 }
 
