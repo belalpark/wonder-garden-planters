@@ -1,8 +1,8 @@
 // One planter: wall, bed, foot shade. The bed is built once in world coordinates and shown in both views with
 // different materials; the wall is built per view (wallmodel.js).
 import * as THREE from 'three';
-import { COURSE, COURSES, SOIL_TOP, ORIGIN, wx, wz, offsetRing } from './const.js';
-import { wallModelGeometry, SITE_WALL, DROP } from './wallmodel.js';
+import { COURSE, COURSES, CAP, SOIL_TOP, ORIGIN, wx, wz, offsetRing } from './const.js';
+import { wallModelGeometry } from './wallmodel.js';
 
 function shapeOf(ring) {
   const s = new THREE.Shape();
@@ -29,9 +29,9 @@ function addFieldUV(g, field) {
 
 // the outline of the cap in the section views: the water running over it is drawn on this
 function capGeom(pl, field) {
-  const s = shapeOf(offsetRing(pl.outer, 0.018));
+  const s = shapeOf(offsetRing(pl.outer, 0.03));
   for (const r of pl.inners) s.holes.push(pathOf(offsetRing(r, -0.012).reverse()));
-  const g = new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelOffset: -0.01, bevelSegments: 2, steps: 1 });
+  const g = new THREE.ExtrudeGeometry(s, { depth: CAP - 0.02, bevelEnabled: true, bevelThickness: 0.01, bevelSize: 0.01, bevelOffset: -0.01, bevelSegments: 2, steps: 1 });
   addFieldUV(g, field);
   g.rotateX(-Math.PI / 2);
   g.translate(0, COURSE * COURSES + 0.01, 0);
@@ -91,14 +91,13 @@ export function maskTexture(field, fn) {
   return t;
 }
 
-// Meshes for one view. M: material library of that view. geo: buildPlanterGeometry result. In the garden (size
-// SITE_WALL) the group stands lower than the section by DROP; its wall and foot shade are lifted back to the ground.
-export function planterMeshes(geo, M, extra, step = 2, size = SITE_WALL) {
-  const grp = new THREE.Group(), up = size === SITE_WALL ? DROP : 0;
-  const wall = new THREE.Mesh(wallModelGeometry(geo.pl, step, size), M.wall); wall.castShadow = wall.receiveShadow = true; wall.position.y = up;
+// Meshes for one view. M: material library of that view. geo: buildPlanterGeometry result.
+export function planterMeshes(geo, M, extra, step = 2) {
+  const grp = new THREE.Group();
+  const wall = new THREE.Mesh(wallModelGeometry(geo.pl, step), M.wall); wall.castShadow = wall.receiveShadow = true;
   const bed = new THREE.Mesh(geo.bed, M.lawn); bed.receiveShadow = true;
   const mulch = new THREE.Mesh(geo.bed, extra.mulch); mulch.receiveShadow = true; mulch.renderOrder = 1;
-  const contact = new THREE.Mesh(geo.contact, extra.contact); contact.renderOrder = 2; contact.position.y = up;
+  const contact = new THREE.Mesh(geo.contact, extra.contact); contact.renderOrder = 2;
   grp.add(wall, bed, mulch, contact);
   return { grp, wall, bed, mulch, contact };
 }

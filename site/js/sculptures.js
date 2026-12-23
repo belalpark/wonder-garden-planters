@@ -12,7 +12,6 @@ import { SOIL_TOP, wx, wz, mulc } from './const.js';
 import { CELL } from './tex.js';
 import { mulberry32, makeNoise } from './geo.js';
 import { MeshBatch, QuadBatch } from './batch.js';
-import { DROP } from './wallmodel.js';
 import { GREEN, tuft, vineMound } from './flora.js';
 import { V, col, C, PINK, WHITE, MIX, CORAL, MAGENTA, LEAFY, norm, grid, Local, pick } from './sculpt_kit.js';
 import { INSTALLATIONS } from './installations.js';
@@ -320,7 +319,7 @@ function addBoot(M, lean, seed, B, lite) {
 export async function buildSculptures(M, lite) {
   const pics = await pictures(), mats = materials(M, pics), B = { leaves: new QuadBatch(), posy: new QuadBatch() }, group = new THREE.Group(), pickList = [];
   for (const k of ['reed', 'grain', 'gold', 'pearl', 'art', 'brass', 'cloth', 'satin', 'paint']) B[k] = new MeshBatch();
-  const y = SOIL_TOP - DROP - 0.03;
+  const y = SOIL_TOP - 0.03;
   // a frame standing at plan point p with its +z along plan direction d
   const stand = (p, d, k = 1) => new THREE.Matrix4().compose(V(wx(p[0]), y, wz(p[1])), new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.atan2(d[0], -d[1])), V(k, k, k));
   for (const s of SCULPTURES.concat(INSTALLATIONS)) {
