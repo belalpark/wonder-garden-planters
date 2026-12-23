@@ -47,13 +47,20 @@ export function vineMound(q, c, w, h, purple, rnd) {
 
 // The two plantings of the site photos of 20 Dec 2026. 'vine': a knee-high band of sweet potato vine along the
 // wall, lime and dark purple in turns, with turf behind (uploads 03eac24d, ba9068be, e3af0538). 'bloom': a turf
-// margin along the wall, then low beds of white petunias with some magenta (8a9cfd9b, 41a74eb0, 7825a418).
-// Placed by the photos: P12 (vine, by the baskets) and P31 (bloom; the maple, the lamp post and the two curved posts of
-// 7825a418 fit P31's end only). Which scheme the other planters have is not known; it is dealt out by number.
-const SCHEME = { P01: 'vine', P02: 'bloom', P03: 'vine', P06: 'bloom', P12: 'vine', P31: 'bloom', P39: 'vine' };
+// margin along the wall, then low beds of white petunias with a little magenta (8a9cfd9b, 41a74eb0, 7825a418). The
+// as-built flower layout plan (WG-ASBUILT-00 sheet 4) names the same: natural grass, white petunia, white vinca.
+// Placed by the photos: P12 (vine, by the baskets), P31 (bloom; the maple, the lamp post and the two curved posts of
+// 7825a418 fit its west end only, and 8a9cfd9b is its east end: the white-trunk yellow tree, a turf strip along the
+// wall and a bed of white petunias) and P26 (bloom; its east end is the planter behind, in 8a9cfd9b). Which scheme
+// the other planters have is not known; it is dealt out by number.
+const SCHEME = { P01: 'vine', P02: 'bloom', P03: 'vine', P06: 'bloom', P12: 'vine', P26: 'bloom', P31: 'bloom', P39: 'vine' };
 export const schemeFor = (id) => SCHEME[id] || (hashStr(id + 'pal') % 2 ? 'vine' : 'bloom');
 export const BLOOM = { white: ['#f7f4ee', '#fffdf6', '#efe9e2'].map(lin), magenta: ['#d81b7a', '#e2409a', '#c21568'].map(lin) };
-export const bloomAt = (z) => (z.g > 0.66 ? BLOOM.magenta : BLOOM.white);
+// White beds, as in the photos and the drawing. Magenta only close round the trunk of a red maple (the top of the
+// mound at P31's maple in 7825a418; the bed round the ginkgo at its other end in 8a9cfd9b is all white) and, rarely, in a bed.
+export const bloomAt = (z) => (z.cap || z.g > 0.9 ? BLOOM.magenta : BLOOM.white);
+// the heap of flowers round a maple's trunk in 7825a418: about 2.6 m across and knee high (read off the photo, estimated)
+const MOUND = { r: 1.3, h: 0.45 };
 
 // Zoning of one planter. Returns at(x, y) -> null | {kind, d, g} and lawnK(x, y) for the turf's mask. keepOut:
 // spots without planting; those with `lawn` are turf (the ground around an art installation).
@@ -73,8 +80,14 @@ export function makeDesign(pl, field, trees, keepOut) {
       if (d < band + wob * 0.7) return { kind: 'vine', d, g, purple: noise(x * 0.85 + 40, y * 0.85 + 9) > 0.58 };
       if (g > 0.68 && wob > 0.02) return { kind: 'vine', d, g, purple: wob > 0.14 };       // a few groups inside
     } else {
-      if (d > margin + wob * 0.6 && d < deep + wob * 1.6) return { kind: 'bloom', d, g };
-      for (const t of trees) if (d > margin && Math.hypot(x - t.p[0], y - t.p[1]) < 1.1) return { kind: 'bloom', d, g };
+      // metres to the nearest trunk; round a red maple the flowers are heaped into a mound with a magenta cap
+      let tree = Infinity, cap = false, lift = 0;
+      for (const t of trees) {
+        const r = Math.hypot(x - t.p[0], y - t.p[1]); if (r < tree) tree = r;
+        if (t.type === 'maple' && r < MOUND.r) { const k = 1 - (r / MOUND.r) ** 2; lift = Math.max(lift, MOUND.h * k * k); if (r < 0.62 + wob * 0.3) cap = true; }
+      }
+      if (d > margin + wob * 0.6 && d < deep + wob * 1.6) return { kind: 'bloom', d, g, cap, lift };
+      if ((tree < 1.1 || lift > 0) && d > margin) return { kind: 'bloom', d, g, cap, lift };
     }
     return { kind: 'lawn', d, g };
   };
@@ -93,5 +106,5 @@ export function plantPlanter(pl, design, q) {
     }
   };
   scatter(0.42, (x, y, z) => { if (z.kind === 'vine' && z.d > 0.1) vineMound(q, W(x, y), 0.62 + rnd() * 0.22, (z.d < 0.35 ? 0.3 : 0.42) + rnd() * 0.16, z.purple, rnd); });
-  scatter(0.22, (x, y, z) => { if (z.kind === 'bloom') petunia(q, W(x, y), bloomAt(z), rnd, 1.05); });
+  scatter(0.22, (x, y, z) => { if (z.kind === 'bloom') { const c = W(x, y); c[1] += z.lift || 0; petunia(q, c, bloomAt(z), rnd, 1.05); } });
 }

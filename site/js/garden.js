@@ -157,18 +157,20 @@ export function withSky(mat, strength = 1, y0 = 1.3, y1 = 2.4) {
 // planting cards are darkened at their feet only; everything else up to head height
 export const skyFor = (m) => (m && m.alphaTest > 0 ? withSky(m, 0.6, SOIL_TOP + 0.035, SOIL_TOP + 0.665) : withSky(m));
 
-/* ---- daylight (realism pass, 23-12-2026) ----
-   A clear winter afternoon over Riyadh. Open ground in the sun gets about four times the light of open ground in
-   shade, and a wall facing the sun six to eight times the light of a wall facing away, as in clear daylight (direct
-   sun against sky light). The earlier balance gave 2.3 to 1 and read as an overcast day. The ground below the
-   horizon is as dark as sunlit asphalt seen from afar, so faces turned down do not glow. Haze grows with the square
-   of the distance: clear across a planter, a light veil at 200 m, the horizon at 700 m. */
+/* ---- daylight: early morning, as in the site photos of 20 Dec 2026 (07:34 and 07:52) ----
+   A low sun (SUN, const.js) in warm light, long shadows, and a pale hazy sky. At 15 degrees the sun reaches flat
+   ground at a quarter of its strength, so the sky does much of the lighting: flat ground in the sun comes out at
+   about two and a half times flat ground in shade (measured on the opening view; a clear sky at this sun height
+   gives 2.4 to 2.7), faces turned to the sun stand out bright, and white walls in shade stay light grey, as the
+   tent and the banded building do in the photos, though still darker than there. The sky is paler than at noon and
+   whitish well up from the horizon (grad), with a warm glow on the sun's side. Haze grows with the square of the
+   distance and is a little thicker than in the afternoon look: clear across a planter, a veil at 150 m. */
 export const LOOK = {
-  sun: 4.4, sunColor: 0xfff0dc, hemi: 0.2, hemiSky: 0xcfe0f5, hemiGround: 0x5e5a53, env: 0.36, exposure: 1.06,
-  zenith: 0x2c6bc6, horizon: 0xcadcec, below: 0x5b5852, haze: 0.003,
+  sun: 5.4, sunColor: 0xffe0bc, hemi: 0.42, hemiSky: 0xc8daf0, hemiGround: 0x5e5a53, env: 0.62, exposure: 1.18,
+  zenith: 0x3f7ccb, horizon: 0xdde6ec, below: 0x5b5852, haze: 0.0034, grad: 0.75, warm: 0.07,
 };
-// the cut and irrigation views keep the sky they were tuned under
-export const CUT_SKY = { zenith: 0x2f6fc0, horizon: 0xc4d9ec, below: 0x8d8a84 };
+// the cut and irrigation views keep the sky they were tuned under, and the high sun it had
+export const CUT_SKY = { zenith: 0x2f6fc0, horizon: 0xc4d9ec, below: 0x8d8a84, sunDir: new THREE.Vector3(-0.52, 0.66, 0.54).normalize() };
 // The colour the sky shows at the horizon after the page's tone mapping (Khronos PBR Neutral, as three.js r170),
 // so the haze meets the sky without a seam.
 export function hazeColor() {
@@ -186,14 +188,17 @@ export function hazeColor() {
 export function makeSky(look = LOOK) {
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { sun: { value: SUN.clone() }, zen: { value: new THREE.Color(look.zenith) }, hor: { value: new THREE.Color(look.horizon) }, gnd: { value: new THREE.Color(look.below) } },
+    uniforms: { sun: { value: (look.sunDir || SUN).clone() }, zen: { value: new THREE.Color(look.zenith) }, hor: { value: new THREE.Color(look.horizon) }, gnd: { value: new THREE.Color(look.below) }, grad: { value: look.grad || 0.5 }, warm: { value: look.warm || 0 } },
     vertexShader: 'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: `varying vec3 vDir; uniform vec3 sun, zen, hor, gnd;
+    fragmentShader: `varying vec3 vDir; uniform vec3 sun, zen, hor, gnd; uniform float grad, warm;
       void main(){ vec3 d = normalize(vDir); float h = d.y;
-        vec3 c = mix(hor, zen, pow(clamp(h, 0.0, 1.0), 0.5));
+        vec3 c = mix(hor, zen, pow(clamp(h, 0.0, 1.0), grad));
         c = mix(c, gnd, smoothstep(0.0, -0.06, h));
         float s = max(dot(d, sun), 0.0);
         c += vec3(1.0, 0.93, 0.8) * (pow(s, 900.0) * 8.0 + pow(s, 14.0) * 0.16);
+        // a low sun warms the hazy band of sky on its own side
+        vec2 dh = normalize(d.xz + 1e-5), sh = normalize(sun.xz + 1e-5);
+        c += vec3(1.0, 0.82, 0.62) * pow(max(dot(dh, sh), 0.0), 3.0) * (1.0 - smoothstep(0.0, 0.32, h)) * step(0.0, h) * warm;
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -207,9 +212,11 @@ export const HORIZON = LOOK.horizon;
 
 export function makeLights(extent = 30, mapSize = 4096) {
   const sun = new THREE.DirectionalLight(LOOK.sunColor, LOOK.sun);
-  sun.position.copy(SUN).multiplyScalar(140);
+  // the low morning sun throws shadows four times as long as things are high, so the shadow camera stands far off
+  // towards the sun: a ride or kiosk up to 200 m away on the sun's side still shades the view
+  sun.position.copy(SUN).multiplyScalar(220);
   sun.castShadow = true;
-  const c = sun.shadow.camera; c.left = -extent; c.right = extent; c.top = extent; c.bottom = -extent; c.near = 20; c.far = 320; c.updateProjectionMatrix();
+  const c = sun.shadow.camera; c.left = -extent; c.right = extent; c.top = extent; c.bottom = -extent; c.near = 20; c.far = 460; c.updateProjectionMatrix();
   sun.shadow.mapSize.set(mapSize, mapSize); sun.shadow.bias = -0.00025; sun.shadow.normalBias = 0.03; sun.shadow.radius = 2.2;
   sun.shadow.autoUpdate = false; sun.shadow.needsUpdate = true;
   const hemi = new THREE.HemisphereLight(LOOK.hemiSky, LOOK.hemiGround, LOOK.hemi);
@@ -217,8 +224,8 @@ export function makeLights(extent = 30, mapSize = 4096) {
   const follow = (cx, cz, E) => {
     const s = Math.max(1, E / extent);
     sun.target.position.set(cx, 0, cz); sun.target.updateMatrixWorld();
-    sun.position.copy(SUN).multiplyScalar(140 * s).add(sun.target.position);
-    c.left = -E; c.right = E; c.top = E; c.bottom = -E; c.near = 20 * s; c.far = 320 * s; c.updateProjectionMatrix();
+    sun.position.copy(SUN).multiplyScalar(220 * s).add(sun.target.position);
+    c.left = -E; c.right = E; c.top = E; c.bottom = -E; c.near = 20 * s; c.far = 460 * s; c.updateProjectionMatrix();
     sun.shadow.normalBias = 0.03 * s;
     sun.shadow.needsUpdate = true;
   };
@@ -238,7 +245,10 @@ function ground(M, small) {
     col[i * 3] = v * 1.01; col[i * 3 + 1] = v; col[i * 3 + 2] = v * 0.985;
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  const m = new THREE.Mesh(g, zoneGround(M.asphalt.clone(), zoneMask(small ? 1024 : 2048))); m.receiveShadow = true;
+  // the low sun rakes across the ground and makes three times as much of every bump as the afternoon sun did, so
+  // the garden's own ground takes less of the asphalt's relief (the cut views keep theirs)
+  const mat = M.asphalt.clone(); mat.normalScale.set(0.22, 0.22);
+  const m = new THREE.Mesh(g, zoneGround(mat, zoneMask(small ? 1024 : 2048))); m.receiveShadow = true;
   return m;
 }
 

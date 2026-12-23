@@ -39,5 +39,12 @@ export function offsetRing(ring, d) {
   return out;
 }
 
-// Sun direction (unit vector from the scene towards the sun). Chosen for the picture, not surveyed.
-export const SUN = new THREE.Vector3(-0.52, 0.66, 0.54).normalize();
+// Sun direction (unit vector from the scene towards the sun): the early morning of the site photos of 20 Dec 2026,
+// taken at 07:34 and 07:52. The sun was then 11 to 15 degrees high, a little south of east-south-east (NOAA solar
+// position for Hittin, Riyadh: azimuth 125, elevation 14.8 at 07:52, which is used). Neither drawing has a north
+// arrow. North is taken as the top of the sheet because both photos, whose places on the plan are known (P31), agree
+// with it: looking east along P31 the lamp post is lit along its right edge and the sky is paler on the right;
+// looking south from P31's other end the sky is burnt out at the upper left and the hoarding and P26 lie in shade.
+// That puts the sun at the lower right of the plan, heading 325 degrees (anticlockwise from plan +x). Good to about
+// 15 degrees: an estimate, not a survey.
+export const SUN = new THREE.Vector3(0.792, 0.2554, 0.5545).normalize();
