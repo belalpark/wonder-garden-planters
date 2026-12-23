@@ -340,7 +340,7 @@ export function buildGarden(kits, M, opts = {}) {
     whole.group.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m, DROP); });
     scene.add(whole.group); pick.push(...whole.pick); garden.whole = whole;
     // the art installations that a photo shows
-    const art = buildSculptures(M, !!opts.small);
+    const art = await buildSculptures(M, !!opts.small);
     art.group.traverse((o) => { if (o.isMesh) skyFor(o.material, DROP); });
     scene.add(art.group); pick.push(...art.pick);
     // the rides, kiosks and game booths of the drawing
