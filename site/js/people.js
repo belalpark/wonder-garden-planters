@@ -73,11 +73,15 @@ function material(tex, total, map) {
     sh.uniforms.uBody = { value: tex };
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>${pars(total)}
+        varying float vSkin;
         attribute float aPart; attribute vec3 iC1; attribute vec3 iC2; attribute vec3 iC3; attribute vec3 iSkin; ${map ? '' : 'attribute vec3 aCol;'}`)
       .replace('#include <color_vertex>', `vColor = aPart < 0.5 ? iC1 : aPart < 1.5 ? iC2 : aPart < 2.5 ? iSkin : aPart < 3.5 ? iC3 : vec3( 1.0 );
         ${map ? '' : 'vColor *= pow( aCol, vec3( 2.2 ) );'}`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normalize( body( 1 ) + vec3( 0.0, 1e-5, 0.0 ) );')
-      .replace('#include <begin_vertex>', 'vec3 transformed = body( 0 );');
+      .replace('#include <begin_vertex>', 'vec3 transformed = body( 0 ); vSkin = aPart > 1.5 && aPart < 2.5 ? 1.0 : 0.0;');
+    // light that enters skin and comes out beside the lit spot: a warm fill, so no face has a black side
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSkin;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3( 0.30, 0.24, 0.21 ) * vSkin;');
   };
   mat.customProgramCacheKey = () => 'people' + (map ? 'near' : 'far');
   return mat;
