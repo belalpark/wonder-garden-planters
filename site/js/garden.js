@@ -310,9 +310,10 @@ export function buildGarden(kits, M, opts = {}) {
     ring.visible = false; scene.add(ring);
     items[kit.id] = { grp, ring, trees: tr.info };
   }
-  // the benches of the drawing
-  const bb = new MeshBatch();
-  for (const b of G.benches) addBench(b, bb);
+  // the benches of the drawing. Eight of its sixty symbols lie inside the turning circle of Endeavor, Turbine or
+  // Breakdance (centre x, y, radius), where no bench can stand, and are left out.
+  const bb = new MeshBatch(), SWEEP = [[-104.7, -40.2, 9.6], [-129.9, 18.2, 6.6], [35.39, 31.46, 11.6]];
+  for (const b of G.benches) if (!SWEEP.some(([x, y, r]) => Math.hypot(b.p[0] - x, b.p[1] - y) < r)) addBench(b, bb);
   if (!bb.empty()) scene.add(shadowed(new THREE.Mesh(bb.build(), M.matte)));
   scene.traverse((o) => { if (o.isMesh) for (const m of [].concat(o.material)) skyFor(m, DROP); });
   // a ring on the ground around a planter that is not one of the four, while its card is open

@@ -94,6 +94,7 @@ function breakdance(K) {
     const a = a0 + (a1 - a0) * (i + 0.5) / n, w = 12.3 * (a1 - a0) / n, x = Math.cos(a) * 12.3, z = -Math.sin(a) * 12.3, ry = a - Math.PI / 2, h = H + (i % 3 === 1 ? 0.7 : 0);
     P.box(x, h / 2 + 0.1, z, w + 0.06, h, 0.1, BACK, ry);
     picture(A, 'scene', x - Math.cos(a) * 0.07, h / 2 + 0.1, z + Math.sin(a) * 0.07, w + 0.02, h - 0.1, a - Math.PI / 2, { u0: (i % 6) / 6, u1: (i % 6 + 1) / 6 });
+    picture(A, 'scene', x + Math.cos(a) * 0.055, h / 2 + 0.1, z - Math.sin(a) * 0.055, w + 0.02, h - 0.1, a + Math.PI / 2, { u0: (i % 6) / 6, u1: (i % 6 + 1) / 6 });
     P.box(x, h + 0.14, z, w + 0.08, 0.12, 0.2, GOLD, ry); if (!K.lo) for (let k = 0; k < 4; k++) { const b = a + ((k + 0.5) / 4 - 0.5) * (a1 - a0) / n; P.ball(Math.cos(b) * 12.18, h + 0.14, -Math.sin(b) * 12.18, 0.06, 0.06, 0.06, BULB, 5); }
     const e = a0 + (a1 - a0) * i / n; S.bar([Math.cos(e) * 12.42, 0, -Math.sin(e) * 12.42], [Math.cos(e) * 12.42, h, -Math.sin(e) * 12.42], 0.07, STEEL, 5); if (i % 2) S.bar([Math.cos(e) * 12.45, h * 0.75, -Math.sin(e) * 12.45], [Math.cos(e) * 13.05, 0, -Math.sin(e) * 13.05], 0.05, STEEL, 5);
   }
@@ -109,8 +110,12 @@ function breakdance(K) {
   turn.P.cyl(0, 0, 0, 11.1, 0.03, col(0x5f6a72), 40); ringOf(8, (a, i, x, z) => turn.P.box(x * 6.6, 0.035, z * 6.6, 8.4, 0.012, 0.5, i % 2 ? PUR : YEL, -a));
   const car = (c1) => make((m) => {   // a two-seat tub open to the front (+x), high round back, on a turning foot
     m.cyl(0, 0.05, 0, 0.55, 0.12, DARK, 14); m.lathe(0, 0, 0, [[0.5, 0.15], [0.86, 0.26], [0.95, 0.5], [0.92, 0.72], [0.8, 0.74]], c1, K.lo ? 12 : 18, 1.12, 0.92);
-    const back = []; for (let k = 0; k <= 8; k++) { const t = (k / 8 - 0.5) * 2.5; back.push([-Math.cos(t) * 0.98, 0, Math.sin(t) * 0.84, Math.cos(t * 0.9)]); }
-    for (let k = 1; k < back.length; k++) { const [x0, , z0, h0] = back[k - 1], [x1, , z1, h1] = back[k], L = Math.hypot(x1 - x0, z1 - z0); m.box((x0 + x1) / 2, 0.7 + 0.42 * (h0 + h1) / 2, (z0 + z1) / 2, L + 0.03, 0.84 * (h0 + h1) / 2 + 0.1, 0.07, k % 2 ? c1 : shade(c1, 0.85), -Math.atan2(z1 - z0, x1 - x0)); }
+    // the back: a curved shell, highest behind the riders, with a rolled rim
+    const nb = K.lo ? 10 : 18, pos = [], idx = [], rim = [], ang = (k) => (k / nb - 0.5) * 2.7, top = (t) => 0.72 + 0.86 * Math.pow(Math.max(0, Math.cos(t * 1.08)), 0.7);
+    for (let k = 0; k <= nb; k++) { const t = ang(k), h = top(t), c = Math.cos(t), s = Math.sin(t), fl = 0.1 * (h - 0.7); pos.push(-c * 0.98, 0.6, s * 0.84, -c * (0.98 + fl), h, s * (0.84 + fl), -c * 0.9, 0.6, s * 0.77, -c * (0.92 + fl), h, s * (0.78 + fl)); rim.push([-c * (0.95 + fl), h, s * (0.81 + fl)]); }
+    for (let k = 0; k < nb; k++) { const q = k * 4, w = q + 4; idx.push(q, w, q + 1, w, w + 1, q + 1, q + 2, q + 3, w + 2, w + 2, q + 3, w + 3); }
+    const sh = new THREE.BufferGeometry(); sh.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); sh.setIndex(idx); sh.computeVertexNormals(); m.put(sh, 0, 0, 0, 1, 1, 1, c1); sh.dispose();
+    m.tube(rim, 0.055, CREAM, nb, K.lo ? 5 : 7);
     m.box(-0.28, 0.5, 0, 0.62, 0.2, 1.24, DARK); m.box(-0.66, 0.88, 0, 0.14, 0.62, 1.2, DARK, 0, 0, 0.15); m.bar([0.24, 0.92, -0.72], [0.24, 0.92, 0.72], 0.045, STEEL, 6);
     for (const s of [-1, 1]) m.bar([-0.2, 0.7, s * 0.72], [0.24, 0.92, s * 0.72], 0.035, STEEL, 5); m.box(0.9, 0.5, 0, 0.12, 0.12, 0.7, GOLD);
   });
@@ -237,12 +242,13 @@ const elephant = (c, hat, lo) => make((m) => {
   m.ball(-0.15, 0.55, 0, 0.98, 0.6, 0.66, c, n); m.ball(0.72, 0.98, 0, 0.52, 0.5, 0.47, c, n);
   m.tube([[1.1, 0.92, 0], [1.38, 0.72, 0], [1.46, 0.95, 0], [1.4, 1.22, 0], [1.52, 1.36, 0]], 0.105, c, lo ? 6 : 12, lo ? 5 : 8);
   for (const s of [-1, 1]) {
-    m.ball(0.55, 1.08, s * 0.72, 0.1, 0.44, 0.5, c, lo ? 8 : 12, s * -0.45); m.ball(0.585, 1.08, s * 0.72, 0.085, 0.34, 0.39, pk, lo ? 8 : 12, s * -0.45);
-    m.ball(1.06, 1.17, s * 0.27, 0.075, 0.11, 0.085, WHT, 9); m.ball(1.12, 1.17, s * 0.28, 0.035, 0.065, 0.05, RUBBER, 7);
-    m.ball(0.5, 0.14, s * 0.4, 0.3, 0.22, 0.19, d, 9); m.ball(-0.65, 0.14, s * 0.42, 0.28, 0.22, 0.2, d, 9); m.ball(0.76, 0.14, s * 0.4, 0.07, 0.13, 0.13, CREAM, 7);
-    m.slab([[-0.72, 0.62], [0.32, 0.62], [0.36, 0.98], [0.1, 0.9], [-0.35, 0.92], [-0.62, 1.32], [-0.78, 1.28]], 0.07, 0, 0, s * 0.42, hat);
+    m.ball(0.5, 1.06, s * 0.74, 0.1, 0.52, 0.56, c, lo ? 9 : 16, s * -0.5); m.ball(0.545, 1.06, s * 0.745, 0.085, 0.4, 0.43, pk, lo ? 9 : 16, s * -0.5);
+    m.ball(1.06, 1.17, s * 0.27, 0.075, 0.11, 0.085, WHT, 9); m.ball(1.12, 1.17, s * 0.28, 0.035, 0.065, 0.05, RUBBER, 7); m.ball(1.05, 0.93, s * 0.33, 0.06, 0.05, 0.07, pk, 7);
+    for (const [x, t] of [[0.52, 0.35], [-0.62, -0.3]]) { m.cyl(x + t * 0.25, -0.12, s * 0.38, 0.2, 0.55, d, lo ? 8 : 12, 1.05, 0, t * 0.5); m.ball(x + t * 0.25, -0.1, s * 0.38, 0.215, 0.09, 0.215, d, lo ? 8 : 12); if (!lo) for (const q of [-1, 0, 1]) m.ball(x + t * 0.25 + 0.19 - Math.abs(q) * 0.03, -0.09, s * 0.38 + q * 0.1, 0.045, 0.05, 0.05, CREAM, 6); }
+    m.soft(-0.2, 1.14, s * 0.46, 0.95, 0.4, 0.09, hat); m.box(-0.2, 1.35, s * 0.46, 0.93, 0.035, 0.11, GOLD);
   }
-  m.box(-0.2, 0.9, 0, 1.0, 0.08, 0.8, DARK); m.box(-0.66, 1.12, 0, 0.1, 0.5, 0.78, hat, 0, 0, 0.14); m.bar([0.24, 1.08, -0.4], [0.24, 1.08, 0.4], 0.03, STEEL, 5);
+  m.ball(-0.2, 0.55, 0, 0.5, 0.63, 0.695, hat, n);
+  m.box(-0.2, 1.1, 0, 0.9, 0.1, 0.86, DARK); m.soft(-0.68, 1.33, 0, 0.12, 0.78, 0.98, hat, 0, 0, 0.12); m.soft(0.27, 1.12, 0, 0.09, 0.36, 0.95, hat); m.bar([0.2, 1.36, -0.4], [0.2, 1.36, 0.4], 0.03, STEEL, 6);
   m.cyl(0.66, 1.42, 0, 0.27, 0.09, hat, 12); m.cyl(0.66, 1.5, 0, 0.22, 0.42, hat, 12, 0.1); m.ball(0.66, 1.95, 0, 0.07, 0.07, 0.07, GOLD, 7);
   m.path([[-1.08, 0.7, 0], [-1.24, 0.55, 0], [-1.3, 0.35, 0]], 0.03, d, 4);
 });
@@ -310,7 +316,7 @@ function turbine(K) {
   // loading floor with steps and the desk on the drawn strip side, a lit arch behind
   P.box(6.35, 0.75, 1.2, 1.9, 1.5, 7.2, PLATE); P.box(7.32, 0.75, 1.2, 0.06, 1.2, 7.1, TEAL); steps(P, S, 7.55, 7.3, 1.8, 1.5, Math.PI / 2 + Math.PI / 2 * 0 + 0); booth(K, f.plan(6.35, 1.6), 0, 1.5, 1.5, TEAL, 1.5);
   rail(S, [[7.25, 4.7], [7.25, -2.3]], 1.5, STEEL);
-  for (let i = 0; i < 9; i++) { const a = (118 + i * 15.5) * D2, x = Math.cos(a) * 7.05, z = -Math.sin(a) * 7.05, h = 4.4 + 1.3 * Math.sin((i + 0.5) / 9 * Math.PI); P.box(x, h / 2, z, 1.92, h, 0.1, BACK, a - Math.PI / 2); picture(A, 'scene', x - Math.cos(a) * 0.07, h / 2, z + Math.sin(a) * 0.07, 1.9, h - 0.12, a - Math.PI / 2, { u0: (i % 6) / 6, u1: (i % 6 + 1) / 6, tint: col(0xbff0ee) }); P.box(x, h + 0.05, z, 1.98, 0.12, 0.2, YEL, a - Math.PI / 2); S.bar([x * 1.01, 0, z * 1.01], [x * 1.01, h, z * 1.01], 0.07, STEEL, 5); }
+  for (let i = 0; i < 9; i++) { const a = (118 + i * 15.5) * D2, x = Math.cos(a) * 7.05, z = -Math.sin(a) * 7.05, h = 4.4 + 1.3 * Math.sin((i + 0.5) / 9 * Math.PI); P.box(x, h / 2, z, 1.92, h, 0.1, BACK, a - Math.PI / 2); picture(A, 'scene', x - Math.cos(a) * 0.07, h / 2, z + Math.sin(a) * 0.07, 1.9, h - 0.12, a - Math.PI / 2, { u0: (i % 6) / 6, u1: (i % 6 + 1) / 6, tint: col(0xbff0ee) }); picture(A, 'scene', x + Math.cos(a) * 0.055, h / 2, z - Math.sin(a) * 0.055, 1.9, h - 0.12, a + Math.PI / 2, { u0: (i % 6) / 6, u1: (i % 6 + 1) / 6, tint: col(0x9fd8d8) }); P.box(x, h + 0.05, z, 1.98, 0.12, 0.2, YEL, a - Math.PI / 2); S.bar([x * 1.01, 0, z * 1.01], [x * 1.01, h, z * 1.01], 0.07, STEEL, 5); }
   // the tub, built level in a batch of its own, then tilted as a whole
   const tilt = 0.2, g = make((m) => {
     m.lathe(0, 0, 0, [[0.5, -0.35], [4.6, -0.3], [5.5, 0.1], [5.85, 1.2], [5.95, 1.75], [5.82, 1.78], [5.6, 1.2], [5.3, 0.16], [0.1, 0.08]], col(0x1f5f8f), K.lo ? 32 : 48);

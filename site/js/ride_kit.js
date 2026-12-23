@@ -274,9 +274,10 @@ export function palm(P, x, z, h, lo) {
   for (let i = 0; i < nf; i++) {   // a frond: two rows of leaflets hanging from an arching rib
     const a = i / nf * Math.PI * 2 + (i % 2) * 0.12, L = (0.4 - (i % 3) * 0.05) * h, c = Math.cos(a), s = Math.sin(a), pos = [], idx = [], lift = i % 2 ? 1.25 : 0.7, K1 = 7;
     const rib = (t) => [L * (t - 0.12 * t * t), h + 0.26 * h * (lift * t * 0.9 - t * t * (0.75 + lift * 0.45))];
-    for (let k = 0; k < K1; k++) { const t0 = 0.06 + k / K1 * 0.94, t1 = t0 + 0.1, t2 = t0 + 0.17, w = 0.085 * h * Math.sin(Math.min(1, t0 * 0.85 + 0.16) * Math.PI) ** 0.6; const p = rib(t0), q = rib(Math.min(1, t1)), e = rib(Math.min(1.02, t2)); for (const g of [-1, 1]) { const n = pos.length / 3; pos.push(tx + c * p[0], p[1], tz + s * p[0], tx + c * q[0], q[1], tz + s * q[0], tx + c * e[0] - s * w * g, e[1] - w * 0.75, tz + s * e[0] + c * w * g); idx.push(n, n + 1, n + 2, n, n + 2, n + 1); } }
+    for (let k = 0; k < K1; k++) { const t0 = 0.06 + k / K1 * 0.94, t1 = t0 + 0.1, t2 = t0 + 0.17, w = 0.085 * h * Math.sin(Math.min(1, t0 * 0.85 + 0.16) * Math.PI) ** 0.6; const p = rib(t0), q = rib(Math.min(1, t1)), e = rib(Math.min(1.02, t2)); for (const g of [-1, 1]) { const n = pos.length / 3; pos.push(tx + c * p[0], p[1], tz + s * p[0], tx + c * q[0], q[1], tz + s * q[0], tx + c * e[0] - s * w * g, e[1] - w * 0.75, tz + s * e[0] + c * w * g); if (g > 0) idx.push(n, n + 1, n + 2); else idx.push(n, n + 2, n + 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
     const N = g.attributes.normal; for (let q = 0; q < N.count; q++) N.setXYZ(q, c * 0.45, 0.85, s * 0.45);
-    P.put(g, 0, 0, 0, 1, 1, 1, G[i % 3]); g.dispose();
+    P.put(g, 0, 0, 0, 1, 1, 1, G[i % 3]);
+    for (let q = 0; q < idx.length; q += 3) [idx[q], idx[q + 1]] = [idx[q + 1], idx[q]]; g.setIndex(idx); for (let q = 0; q < N.count; q++) N.setY(q, -0.5); P.put(g, 0, -0.012, 0, 1, 1, 1, G[(i + 1) % 3]); g.dispose();   // the underside
   }
 }

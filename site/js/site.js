@@ -80,7 +80,7 @@ function hoarding(B, F, pts, closed, rnd, inside, h = HOARD_H) {
     { // the print runs along the whole wall
       const s0 = Math.sign(dx * (inside[1] - a[1]) - dy * (inside[0] - a[0])) || 1, nx = -dy / L * s0 * 0.032, ny = dx / L * s0 * 0.032, y0 = 0.22, y1 = h - 0.05, i0 = F.pos.length / 3;
       for (const [q, y, u, v] of [[a, y0, 0, 0], [b, y0, 1, 0], [b, y1, 1, 1], [a, y1, 0, 1]]) { F.pos.push(wx(q[0] + nx), y, wz(q[1] + ny)); F.nor.push(nx / 0.032, 0, -ny / 0.032); F.uv.push(u * n / 2 * s0, v); }
-      if (s0 > 0) F.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3); else F.idx.push(i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2);
+      if (s0 < 0) F.idx.push(i0, i0 + 1, i0 + 2, i0, i0 + 2, i0 + 3); else F.idx.push(i0, i0 + 2, i0 + 1, i0, i0 + 3, i0 + 2);
     }
     for (let k = 0; k < n; k++) {
       const t = (k + 0.5) / n, cx = a[0] + dx * t, cy = a[1] + dy * t;

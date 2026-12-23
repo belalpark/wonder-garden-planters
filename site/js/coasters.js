@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import G from '../data/garden.js';
 import { offsetRing } from './const.js';
 import { polyArea } from './geo.js';
-import { V, UP, W3, col, Maker, make, site, frame, mover, barriers, gate, booth, steps, palm, shade, RED, YEL, BLU, WHT, PUR, STEEL, DARK, GOLD, CREAM, RUBBER, PLATE, GRN, ORG, TEAL } from './ride_kit.js';
+import { BULB, V, UP, W3, col, Maker, make, site, frame, mover, barriers, gate, booth, steps, palm, shade, RED, YEL, BLU, WHT, PUR, STEEL, DARK, GOLD, CREAM, RUBBER, PLATE, GRN, ORG, TEAL } from './ride_kit.js';
 
 export const rideOf = (name) => G.rides.find((r) => r.name === name);
 
@@ -39,7 +39,8 @@ function keyed(keys, L, closed) {
   };
 }
 // plan crossings between parts of one line that are far apart along it: the two passes are moved apart in height
-function separate(pts, h, gap = 2.8, iters = 6) {
+// pin(i): samples that keep their height (the foot of a loop, the station); the other pass goes over them.
+function separate(pts, h, gap = 2.8, iters = 6, pin = () => false) {
   const n = pts.length, cross = [];
   for (let i = 0; i < n; i++) for (let j = i + 8; j < n; j++) {
     if (n - j + i < 8) continue;
@@ -53,6 +54,8 @@ function separate(pts, h, gap = 2.8, iters = 6) {
     for (const [i, j] of cross) {
       const diff = h[i] - h[j];
       if (Math.abs(diff) >= gap) continue;
+      const pi = pin(i), pj = pin(j); if (pi && pj) continue;
+      if (pi || pj) { const q = pi ? j : i, up = h[pi ? i : j] + gap - h[q] + 0.05; for (let k = -24; k <= 24; k++) if (!pin((q + k + n) % n)) h[(q + k + n) % n] += up * Math.exp(-(k * k) / 90); moved = true; continue; }
       const hi = diff >= 0 ? i : j, lo = diff >= 0 ? j : i, need = (gap - Math.abs(diff)) / 2 + 0.05;
       for (let k = -12; k <= 12; k++) {
         const w = Math.exp(-(k * k) / 30);
@@ -73,6 +76,13 @@ function coaster(K, plan, H, o) {
   const S = new Maker(K.steel), P = new Maker(K.paint);
   const tan = (i) => { const a = plan[(i - 1 + n0) % n0], b = plan[(i + 1) % n0]; const dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dx / l, dy / l]; };
   const loops = (o.loops || []).slice().sort((a, b) => a.i - b.i);
+  // the train and its platform stand on a level stretch, eased into the line at both ends
+  let i0 = o.station;
+  if (i0 != null) {
+    const ds = o.ds || 0.6, step = Math.max(1, Math.round((o.pitch || 2) / ds)), a = i0 - Math.round(step * 1.5) - 1, b = i0 + ((o.cars || 5) + 1) * step + 1, h = H[i0], E = Math.round(9 / ds);
+    for (let k = a - E; k <= b + E; k++) { const i = ((k % n0) + n0) % n0, d = Math.max(0, a - k, k - b) / E, w = 1 - d * d * (3 - 2 * d); H[i] += (h - H[i]) * Math.max(0, w); }
+    i0 += 39 * loops.filter((l) => l.i < i0).length;   // each loop adds its own samples to the line
+  }
   // lateral shift around loops so the line can pass beside itself
   const shift = new Array(n0).fill(0);
   for (const lp of loops) {
@@ -116,7 +126,7 @@ function coaster(K, plan, H, o) {
     for (let i = 0; i < n; i++) {
       let s = 0, w = 0; for (let k = -W; k <= W; k++) { const q = W + 1 - Math.abs(k); s += B[(i + k + n) % n] * q; w += q; }
       let near = 1; for (let k = -10; k <= 10; k++) if (inLoop[(i + k + n) % n]) near = Math.min(near, Math.abs(k) / 10);
-      if (o.station != null) { const d = Math.min(Math.abs(i - o.station), n - Math.abs(i - o.station)) * (o.ds || 0.6); near = Math.min(near, Math.max(0, (d - 14) / 8)); }
+      if (o.station != null) { const d = Math.min(Math.abs(i - i0), n - Math.abs(i - i0)) * (o.ds || 0.6); near = Math.min(near, Math.max(0, (d - 14) / 8)); }
       const ph = inLoop[i] ? 0 : Math.max(-lim, Math.min(lim, s / w)) * near, c = Math.cos(ph), sn = Math.sin(ph), u = U[i].clone(), q = N[i].clone();
       U[i].copy(u).multiplyScalar(c).addScaledVector(q, sn); N[i].copy(q).multiplyScalar(c).addScaledVector(u, -sn);
     }
@@ -134,7 +144,7 @@ function coaster(K, plan, H, o) {
         const ph = q / k * Math.PI * 2 + sq, d = U[j].clone().multiplyScalar(Math.cos(ph)).addScaledVector(N[j], Math.sin(ph));
         pos.push(ctr.x + d.x * r, ctr.y + d.y * r, ctr.z + d.z * r); nor.push(d.x, d.y, d.z); cl.push(cc.r, cc.g, cc.b);
       }
-      if (i < ring.length - 1) for (let q = 0; q < k; q++) { const a = i * k + q, b = i * k + (q + 1) % k, c2 = a + k, d2 = b + k; idx.push(a, c2, b, b, c2, d2); }
+      if (i < ring.length - 1) for (let q = 0; q < k; q++) { const a = i * k + q, b = i * k + (q + 1) % k, c2 = a + k, d2 = b + k; idx.push(a, b, c2, b, d2, c2); }
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
@@ -221,26 +231,40 @@ function coaster(K, plan, H, o) {
   // the station: platforms both sides of the train laid one car length at a time so they follow the track, yellow
   // edges, a roof on posts, and the ride's control desk
   if (o.station != null) {
-    const i0 = o.station, cars = o.cars || 5, pitch = o.pitch || 2.0, step = Math.max(1, Math.round(pitch / (o.ds || 0.6)));
+    const cars = o.cars || 5, pitch = o.pitch || 2.0, step = Math.max(1, Math.round(pitch / (o.ds || 0.6)));
     const g0 = carOf(o.car || 'thrill', o.carCols[0], gauge, pitch, true, lo), g1 = carOf(o.car || 'thrill', o.carCols[1 % o.carCols.length], gauge, pitch, false, lo);
     K.trains.push({ Q, T, U, i0, cars, pitch, gauge, geo: (c2) => (c2 === 0 ? g0 : c2 % 2 ? g1 : carOf(o.car || 'thrill', o.carCols[0], gauge, pitch, false, lo)) });
     const segs = []; for (let q = -1; q <= cars; q++) segs.push(((i0 + q * step) % n + n) % n);
     const sides = o.oneSide ? [-1] : [-1, 1], in0 = gauge / 2 + 0.42;
-    segs.forEach((i, q) => {
-      const t = T[i], rot = Math.atan2(-t.z, t.x), hy = Math.max(0.3, Q[i].y + 0.16);
-      for (const s of sides) {
-        const w = s < 0 ? 2.0 : 1.4, p = Q[i].clone().addScaledVector(N0[i], s * (in0 + w / 2));
-        P.box(p.x, hy / 2, p.z, pitch * 1.06, hy, w, PLATE, rot); const e = Q[i].clone().addScaledVector(N0[i], s * (in0 + 0.09)); P.box(e.x, hy + 0.008, e.z, pitch * 1.06, 0.02, 0.18, YEL, rot);
-        const f = Q[i].clone().addScaledVector(N0[i], s * (in0 + w - 0.03)); P.box(f.x, hy * 0.5, f.z, pitch * 1.06, hy * 0.72, 0.1, q % 2 ? o.carCols[0] : CREAM, rot);
-        S.bar([f.x - t.x * pitch / 2, hy + 1.05, f.z - t.z * pitch / 2], [f.x + t.x * pitch / 2, hy + 1.05, f.z + t.z * pitch / 2], 0.024, STEEL, 5); S.bar([f.x, hy, f.z], [f.x, hy + 1.05, f.z], 0.022, STEEL, 5);
+    // a slab that follows the track from offset a to offset b, mitred at every sample; fascia: strips of alternating colour
+    const from = i0 - Math.round(step * 1.5), len = (cars + 2) * step, at = Array.from({ length: Math.floor(len / 2) + 1 }, (_, k) => (((from + k * 2) % n) + n) % n);
+    const ribbon = (a, b, lowY, topY, c, c2 = c) => {
+      const pos = [], cl = [], quad = (p, q, r, u, cc) => { for (const v of [p, q, r, p, r, u]) { pos.push(v.x, v.y, v.z); cl.push(cc.r, cc.g, cc.b); } };
+      const pt = (i, off0, y) => { const p = T[(i - 3 + n) % n], r = T[(i + 3) % n], k = (r.x * N0[i].x + r.z * N0[i].z - p.x * N0[i].x - p.z * N0[i].z) / (6 * (o.ds || 0.6)), off = k * off0 > 0.92 ? 0.92 / k : off0, v = Q[i].clone().addScaledVector(N0[i], off); v.y = y; return v; };   // never past the centre of a bend
+      const flip = pt(at[0], b, 0).sub(pt(at[0], a, 0)).cross(T[at[0]]).y < 0, face = (p, q, r, u, cc) => (flip ? quad(u, r, q, p, cc) : quad(p, q, r, u, cc));
+      for (let k = 0; k + 1 < at.length; k++) {
+        const i = at[k], j = at[k + 1], cc = Math.floor(k * 2 / step) % 2 ? c2 : c, y0 = [lowY(i), lowY(j)], y1 = [topY(i), topY(j)];
+        const A0 = pt(i, a, y0[0]), B0 = pt(i, b, y0[0]), A1 = pt(i, a, y1[0]), B1 = pt(i, b, y1[0]), C0 = pt(j, a, y0[1]), D0 = pt(j, b, y0[1]), C1 = pt(j, a, y1[1]), D1 = pt(j, b, y1[1]);
+        face(A1, B1, D1, C1, cc); face(A0, C0, D0, B0, cc); face(B0, D0, D1, B1, cc); face(A0, A1, C1, C0, cc);
+        if (k === 0) face(A0, B0, B1, A1, cc); if (k + 2 === at.length) face(C0, C1, D1, D0, cc);
       }
-      if (o.roof) {
-        const off = sides.length > 1 ? -0.3 : -1.1, r0 = Q[i].clone().addScaledVector(N0[i], off), wd = gauge + (sides.length > 1 ? 4.5 : 3), y = Q[i].y + 3.3;
-        P.box(r0.x, y, r0.z, pitch * 1.06, 0.1, wd, o.roof, rot);
-        for (const s of [-1, 1]) { const e = r0.clone().addScaledVector(N0[i], s * wd / 2); P.box(e.x, y - 0.06, e.z, pitch * 1.06, 0.4, 0.08, q % 2 ? o.carCols[0] : CREAM, rot); }
-        if (q % 2 === 0 || q === segs.length - 1) for (const s of [-1, 1]) { const e = r0.clone().addScaledVector(N0[i], s * (wd / 2 - 0.16)); S.bar([e.x, 0, e.z], [e.x, y, e.z], 0.07, STEEL, 6); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); g.computeVertexNormals(); K.paint.add(g, new THREE.Matrix4(), null); g.dispose();
+    };
+    const hy = (i) => Math.max(0.3, Q[i].y + 0.16), zero = () => 0;
+    for (const s of sides) {
+      const w = s < 0 ? 2.0 : 1.4, e = [in0, in0 + 0.18, in0 + w, in0 + w - 0.04, in0 + w + 0.04].map((v) => v * s), R2 = (a, b, ...r) => ribbon(Math.min(a, b), Math.max(a, b), ...r);
+      R2(e[0], e[2], zero, hy, PLATE); R2(e[0], e[1], hy, (i) => hy(i) + 0.02, YEL); R2(e[3], e[4], (i) => hy(i) * 0.12, (i) => hy(i) * 0.9, o.carCols[0], CREAM);
+      segs.forEach((i, q) => { const f = Q[i].clone().addScaledVector(N0[i], e[3]); S.bar([f.x, hy(i), f.z], [f.x, hy(i) + 1.05, f.z], 0.026, STEEL, 6); if (q) { const j = segs[q - 1], f2 = Q[j].clone().addScaledVector(N0[j], e[3]); for (const y of [0.55, 1.05]) S.bar([f2.x, hy(j) + y, f2.z], [f.x, hy(i) + y, f.z], 0.024, STEEL, 5); } });
+    }
+    if (o.roof) {   // one level roof the length of the platform, a coloured edge and a row of bulbs on it
+      const mid = sides.length > 1 ? -0.3 : -1.1, wd = gauge + (sides.length > 1 ? 4.5 : 3), y = Math.max(...segs.map((i) => Q[i].y)) + 3.3, fix = (v) => () => v;
+      ribbon(mid - wd / 2, mid + wd / 2, fix(y), fix(y + 0.12), o.roof);
+      for (const s of [-1, 1]) {
+        const c = mid + s * (wd / 2 + 0.04); ribbon(c - 0.04, c + 0.04, fix(y - 0.28), fix(y + 0.18), o.carCols[0], CREAM);
+        segs.forEach((i, q) => { if (q % 2 && q !== segs.length - 1) return; const e = Q[i].clone().addScaledVector(N0[i], mid + s * (wd / 2 - 0.16)); S.bar([e.x, 0, e.z], [e.x, y, e.z], 0.075, STEEL, 8); });
+        if (!lo) at.forEach((i) => { const e = Q[i].clone().addScaledVector(N0[i], mid + s * (wd / 2 + 0.1)); P.ball(e.x, y - 0.05, e.z, 0.05, 0.05, 0.05, BULB, 6); });
       }
-    });
+    }
   }
   return Q;
 }
@@ -329,11 +353,13 @@ const ORANGE_SUP = col(0xd9512c), TEAL_RAIL = col(0x1b8c95), GREEN_RAIL = col(0x
 // Energizer: the drawing writes 55 x 30 and H = 22 m, and draws the track as one line that winds round itself.
 export function energizer(K) {
   const f = frame([-107.6, 56.78], -48.2 * Math.PI / 180), fz = rect(f, 15, 27.5);
-  const ds = 0.6, R = resample(rideOf('Energizer').pls[21].slice(), true, ds), H = R.s.map(profile(R.L, 20.3, 0.03, 0.22, 1.3, 4, 0.12));
+  const ds = 0.6, R = resample(rideOf('Energizer').pls[21].slice(), true, ds), prof = profile(R.L, 20.3, 0.055, 0.25, 1.3, 4, 0.12), S0 = 206;
+  // the train waits on the longest straight of the line (13 m, near plan 107, 67) and the lift starts beyond it: an assumption
+  const H = R.s.map((v) => prof((v - S0 + R.L) % R.L)), st = R.s.findIndex((v) => v >= 209.2);
   separate(R.pts, H, 2.9);
   const in_ = f.plan(15, -18);
   barriers(K, fz, true, [[in_, 1.9]]); gate(K, 'Energizer', in_, f.rot, 3, ORANGE_SUP);
-  coaster(K, R.pts, H, { ds, gauge: 1.0, rail: 0.065, spine: 0.17, railCol: TEAL_RAIL, tieCol: shade(TEAL_RAIL, 0.8), supCol: ORANGE_SUP, sup: 'frame', bank: 55, colR: 0.15, support: 4.2, station: 2, cars: 4, pitch: 2.4, carCols: [ORG, YEL], roof: WHT, walk: 1, walkCol: TEAL_RAIL });
+  coaster(K, R.pts, H, { ds, gauge: 1.0, rail: 0.065, spine: 0.17, railCol: TEAL_RAIL, tieCol: shade(TEAL_RAIL, 0.8), supCol: ORANGE_SUP, sup: 'frame', bank: 55, colR: 0.15, support: 4.2, station: st, cars: 4, pitch: 2.4, carCols: [ORG, YEL], walk: 1, walkCol: TEAL_RAIL });
   // the station platform drawn beside the lift line, with its steps and control booth
   const q = site(K, [-100.85, 50.19], -138.2 * Math.PI / 180);
   q.P.box(0, 0.5, 0, 12.88, 1.0, 2.26, PLATE); q.P.box(0, 1.01, 0, 12.8, 0.02, 0.2, YEL);
@@ -364,11 +390,13 @@ export function doubleLoop(K) {
   separate(R.pts, H, 3.2);
   // the two loops where the drawing draws them, near (-15, 81.5) and (-1, 73)
   const loops = [{ i: nearest(R.pts, [-15, 81.5]), r: 5.6, lat: 1.8 }, { i: nearest(R.pts, [-1, 73.6]), r: 5.2, lat: 1.8 }];
-  for (const lp of loops) for (let k = -6; k <= 6; k++) H[(lp.i + k + H.length) % H.length] = Math.min(H[(lp.i + k + H.length) % H.length], 1.6);
+  for (const lp of loops) for (let k = -32; k <= 32; k++) { const i = (lp.i + k + H.length) % H.length, d = Math.max(0, Math.abs(k) - 6) / 26, w = 1 - d * d * (3 - 2 * d); H[i] += (Math.min(H[i], 1.6) - H[i]) * w; }
+  const st = nearest(R.pts, [-44.8, 82]), nH = H.length, away = (i, q) => Math.min(Math.abs(i - q), nH - Math.abs(i - q));
+  separate(R.pts, H, 3, 8, (i) => loops.some((l) => away(i, l.i) < 24) || (away(i, st) < 32));
   // the beam under the rails: purple at the foot of the loops, off-white over their top, as in the photo
   let q0 = []; loops.slice().sort((a, b) => a.i - b.i).forEach((lp, k) => q0.push(lp.i + 1 + k * 39));
   const spineCol = (j) => { for (const a of q0) { const d = j - a; if (d > 9 && d < 30) return OFFWHITE; if (d > -16 && d < 55) return PUR; } return GREEN_RAIL; };
-  coaster(K, R.pts, H, { ds, gauge: 1.0, rail: 0.07, spine: 0.19, spineCol, railCol: GREEN_RAIL, tieCol: shade(GREEN_RAIL, 0.9), supCol: OFFWHITE, sup: 'mast', bank: 60, colR: 0.17, support: 5.4, loops, station: nearest(R.pts, [-44.8, 82]), cars: 6, pitch: 2.3, carCols: [PUR, GRN], roof: WHT, walk: 1 });
+  coaster(K, R.pts, H, { ds, gauge: 1.0, rail: 0.07, spine: 0.19, spineCol, railCol: GREEN_RAIL, tieCol: shade(GREEN_RAIL, 0.9), supCol: OFFWHITE, sup: 'mast', bank: 60, colR: 0.17, support: 5.4, loops, station: st, cars: 6, pitch: 2.3, carCols: [PUR, GRN], roof: WHT, walk: 1 });
   return { c: [-7.39, 77.75], r: 42 };
 }
 

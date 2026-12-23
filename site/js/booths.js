@@ -80,7 +80,9 @@ function awning(P, x, y, z, w, d, f, a, b) {
 function game(K, fp, name, h, accent, gi) {
   const F = facing(fp, 'game'), { P, S, A } = site(K, F.o, F.rot), { W, D } = F, zc = -D / 2, H = h - 0.55, wall = col(0xf2e9d8);
   P.box(0, 0.07, zc, W + 0.1, 0.14, D + 0.1, col(0x5b8a47)); P.box(0, 0.15, zc, W - 0.1, 0.03, D - 0.1, WOODC);
-  P.box(0, H / 2, -D + 0.06, W - 0.1, H, 0.1, wall); for (const s of [-1, 1]) { P.box(s * (W / 2 - 0.06), H / 2, zc - 0.25, 0.09, H, D - 0.7, wall); P.box(s * (W / 2 - 0.005), H * 0.3, zc - 0.25, 0.03, H * 0.5, D - 0.75, accent); }
+  P.box(0, H / 2, -D + 0.06, W - 0.1, H, 0.1, wall); for (const s of [-1, 1]) { P.box(s * (W / 2 - 0.06), H / 2, zc - 0.25, 0.09, H, D - 0.7, wall); }
+  // broad stripes on the outside of the back and side walls
+  { const n = Math.round(W / 0.55) | 1, sw = (W - 0.4) / n; for (let i = 0; i < n; i += 2) P.box(-(W - 0.4) / 2 + (i + 0.5) * sw, H / 2 + 0.1, -D + 0.004, sw, H - 0.25, 0.012, accent); const m = Math.round(D / 0.55) | 1, sd = (D - 0.75) / m; for (const s of [-1, 1]) for (let i = 1; i < m; i += 2) P.box(s * (W / 2 - 0.012), H / 2 + 0.1, zc - 0.25 - (D - 0.75) / 2 + (i + 0.5) * sd, 0.012, H - 0.25, sd, accent); }
   for (const x of [-1, 1]) for (const z of [-0.09, -D + 0.09]) { P.box(x * (W / 2 - 0.09), H / 2, z, 0.2, H, 0.2, TEAL); P.box(x * (W / 2 - 0.09), 0.22, z, 0.28, 0.3, 0.28, shade(TEAL, 0.75)); P.box(x * (W / 2 - 0.09), H - 0.1, z, 0.27, 0.16, 0.27, GOLD); }
   // roof: low hip of accent and cream, bulbs on its edge
   P.box(0, H + 0.06, zc, W + 0.3, 0.14, D + 0.3, accent); P.box(0, H + 0.15, zc, W + 0.36, 0.05, D + 0.36, GOLD);

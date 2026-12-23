@@ -527,7 +527,7 @@ async function start(saved) {
   // ---------------- a planter that is not one of the four: its number and its figures from the drawing ----------------
   const pcard = $('#pcard');
   let pcardId = null, pcardEntry = 0;
-  const RIDE_KIND = { tilt: 'rk_tilt', spin: 'rk_spin', family: 'rk_family', round: 'rk_round', crosses: 'rk_crosses', drop: 'rk_drop', cars: 'rk_cars', arms: 'rk_arms', loops: 'rk_loops', coaster: 'rk_coaster', cups: 'rk_cups', arm: 'rk_arm', kids: 'rk_kids' };
+  const RIDE_KIND = { tilt: 'rk_tilt', spin: 'rk_spin', family: 'rk_family', round: 'rk_round', crosses: 'rk_crosses', drop: 'rk_drop', cars: 'rk_cars', arms: 'rk_arms', loops: 'rk_loops', coaster: 'rk_coaster', boats: 'rk_boats', arm: 'rk_arm', kids: 'rk_kids' };
   const STAND_TYPE = { retail: 'k_retail', fb: 'k_fb', ticket: 'k_ticket', game: 'k_game' };
   const fairItem = (id) => (id && id.includes(':') && garden.fair ? garden.fair.items.find((i) => i.id === id) : null);
   // a ride, kiosk or game booth of the drawing: what it is, its size on the drawing, its height and where that comes from
