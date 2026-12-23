@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>Softscape Works - Wonder Garden 2026 - Boulevard City</title>
+<meta name="description" content="صفحة تفاعلية ثلاثية الأبعاد لأحواض مدخل وندر قاردن 2026 في بوليفارد سيتي بالرياض: طبقات الحوض كما نُفذت مع صور من الموقع، ومشهد الري اليدوي، وتقارير عدم المطابقة المُقفلة، وإنجاز AITCO.">
+<meta name="claude:search" content="صفحة تفاعلية بالعربية والإنجليزية لأربعة أحواض عند مدخل وندر قاردن 2026 في بوليفارد سيتي بالرياض، من AITCO: ملخص تشطيب الأعمال في الأحواض. العميل صلة، والاستشاري المشرف دار الرياض، وأمر الشراء PO-38748. مقطع ثلاثي الأبعاد للحوض بطبقاته مرقمة (تربة 40 سم، حصى 70 سم، مشمع بولي إيثيلين 400 ميكرون، جدار بلوك 110 سم، ماسورة تصريف تحت المشمع، قاعدة أسفلت)، وكل رقم يفتح صورة الطبقة من الموقع. مشهد الري اليدوي يدور 360 درجة بقيم ثابتة: 10 دقائق، وخرطوم 40 لتراً في الدقيقة، وتشرّب التربة 25 ملم في الساعة. جدول تقارير NCR المُقفلة (092 و107 و108 و109) بتاريخ الإقفال واسم المهندس وملاحظة الاستشاري، ولوحة إنجاز AITCO: 42 حوضاً و2,424 م² تربة زراعية و121 شجرة وطلبات الفحص الموقعة واعتماد As-Built.">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#0e2b24">
+<link rel="canonical" href="https://wondergarden.aitcosa.net/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_SA">
+<meta property="og:locale:alternate" content="en_GB">
+<meta property="og:site_name" content="AITCO">
+<meta property="og:title" content="Softscape Works - Wonder Garden 2026 - Boulevard City">
+<meta property="og:description" content="طبقات الحوض كما نُفذت مع صور من الموقع، ومشهد الري اليدوي، وتقارير عدم المطابقة المُقفلة، وإنجاز AITCO.">
+<meta property="og:url" content="https://wondergarden.aitcosa.net/">
+<meta property="og:image" content="https://wondergarden.aitcosa.net/img/og.jpg?v=20261223">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="img/favicon-32.png?v=560248f2fa">
+<link rel="icon" type="image/png" sizes="64x64" href="img/favicon-64.png?v=560248f2fa">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png?v=560248f2fa">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Wonder Garden">
+<link rel="stylesheet" href="css/app.css?v=560248f2fa">
+<script>
+// English when asked for (?lang=en) or chosen before on this device (js/store.js?v=560248f2fa): set before the first paint, and keep the
+// page hidden until its text is in English (js/page.js?v=560248f2fa shows it; the timer is a safety net).
+(function () {
+  var l = null;
+  try { l = new URLSearchParams(location.search).get('lang'); } catch (e) {}
+  if (l !== 'en' && l !== 'ar') { try { var s = JSON.parse(localStorage.getItem('wg-state') || 'null'); l = s && s.v === 1 && s.lang ? s.lang : localStorage.getItem('wg-lang'); } catch (e) {} }
+  if (l === 'en') {
+    var h = document.documentElement; h.lang = 'en'; h.dir = 'ltr'; h.setAttribute('data-pending', '');
+    setTimeout(function () { h.removeAttribute('data-pending'); }, 2500);
+  }
+})();
+</script>
+<script>
+// three.js (r170) and its orbit controls come from a public CDN through an import map, written here before any
+// module loads: jsdelivr, or unpkg once jsdelivr has failed in this tab (wgNo3d notes that and reloads once).
+(function () {
+  var base = 'https://cdn.jsdelivr.net/npm/', V = 'three@0.170.0/';
+  try { if (sessionStorage.getItem('wg-cdn') === 'unpkg') base = 'https://unpkg.com/'; } catch (e) {}
+  var map = document.createElement('script'); map.type = 'importmap';
+  map.textContent = JSON.stringify({ imports: { 'three': base + V + 'build/three.module.min.js', 'three/addons/': base + V + 'examples/jsm/' } });
+  document.head.appendChild(map);
+  window.wgNo3d = function () {
+    var tried = null;
+    try { tried = sessionStorage.getItem('wg-cdn'); } catch (e) {}
+    if (tried !== 'unpkg') { try { sessionStorage.setItem('wg-cdn', 'unpkg'); location.reload(); return; } catch (e) {} }
+    var l = document.getElementById('loader');
+    if (l) l.textContent = document.documentElement.lang === 'en' ? 'The 3D library could not be loaded. Check the connection and open the page again.' : 'تعذّر تحميل مكتبة العرض ثلاثي الأبعاد من الإنترنت. تحقق من الاتصال ثم أعد فتح الصفحة.';
+  };
+})();
+</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Softscape Works - Wonder Garden 2026 - Boulevard City","inLanguage":["ar","en"],"url":"https://wondergarden.aitcosa.net/","about":{"@type":"Place","name":"وندر قاردن، بوليفارد سيتي، الرياض"},"publisher":{"@type":"Organization","name":"AITCO","url":"https://aitcosa.com/"}}</script>
+</head>
+<body>
+<header class="top" data-t-aria="infoAria" aria-label="معلومات المشروع">
+  <div class="hc brand"><img src="img/aitco.png?v=560248f2fa" alt="AITCO" width="215" height="96"></div>
+  <div class="hc proj">
+    <p class="hl" data-t="hProj">المشروع</p>
+    <h1 lang="en" dir="ltr" aria-label="Softscape Works - Wonder Garden 2026 - Boulevard City"><span class="pre">Softscape Works</span><span class="sep"> - </span><span class="ln"><span class="nm">Wonder Garden</span> <span class="yr num">2026</span><span class="sep"> - </span><span class="post">Boulevard City</span></span></h1>
+  </div>
+  <div class="hc hsec cc">
+    <p class="gl" aria-hidden="true" data-t="gCC">العميل والاستشاري</p>
+    <dl>
+      <div><dt data-t="iClient">العميل</dt><dd data-t="iClientV">صلة</dd></div>
+      <div><dt data-t="iCons">الاستشاري المشرف</dt><dd data-t="iConsV">دار الرياض</dd></div>
+    </dl>
+  </div>
+  <div class="hc hsec cs">
+    <p class="gl" aria-hidden="true" data-t="gCS">المقاول ونطاق العمل</p>
+    <dl>
+      <div><dt data-t="iContr">المقاول</dt><dd data-t="iContrV">AITCO</dd></div>
+      <div><dt data-t="iScope">نطاق العمل</dt><dd data-t="iScopeV">أعمال الزراعة</dd></div>
+    </dl>
+  </div>
+  <div class="hc hsec po">
+    <p class="gl" aria-hidden="true" data-t="gPO">أمر الشراء والموقع</p>
+    <dl>
+      <div><dt data-t="iPo">أمر الشراء</dt><dd class="pono num">PO-38748</dd><dd class="podate" data-t="iPoD">4 نوفمبر 2026</dd></div>
+      <div><dt data-t="iLoc">الموقع</dt><dd data-t="iLocV">بوليفارد سيتي، الرياض</dd></div>
+    </dl>
+  </div>
+  <div class="hc when">
+    <p class="time"><time id="time"></time></p>
+    <p class="dates"><span id="date"></span><span class="hijri" id="hijri"></span></p>
+    <div class="tsz" role="group" data-t-aria="tszAria" aria-label="حجم الخط">
+      <button type="button" id="tz-dn" data-t-aria="tzDnAria" aria-label="تصغير الخط"><span data-t="tzDn">أ−</span></button>
+      <button type="button" id="tz-up" data-t-aria="tzUpAria" aria-label="تكبير الخط"><span data-t="tzUp">أ+</span></button>
+    </div>
+    <button class="lang" id="lang" type="button" lang="en" aria-label="Switch the page to English">English</button>
+  </div>
+</header>
+<noscript><p class="noscript">تحتاج هذه الصفحة إلى تشغيل JavaScript. <span lang="en" dir="ltr">This page needs JavaScript.</span></p></noscript>
+<main class="app">
+  <section class="cover" id="s-cover" data-t-aria="coverAria" aria-label="ملخص التقرير">
+    <h2 class="cv-h" data-t="sumH">ملخص تشطيب الأعمال في الأحواض</h2>
+    <ul class="cv-pf">
+      <li><a href="#s-layers"><span class="ic i1" aria-hidden="true"></span><span class="tx"><b data-t="pf1T">عمل بجودة</b><span data-t="pf1">طبقات الحوض كما نُفذت، مع صور من الموقع</span></span></a></li>
+      <li><a href="#s-ncr"><span class="ic i2" aria-hidden="true"></span><span class="tx"><b data-t="pf2T">مفحوص</b><span data-t="pf2">7 طلبات فحص وقّعها الاستشاري، و4 تقارير NCR مُقفلة، واعتماد As-Built في 3 ديسمبر 2026</span></span></a></li>
+      <li><a href="#s-water"><span class="ic i3" aria-hidden="true"></span><span class="tx"><b data-t="pf3T">لا تسريب من الداخل</b><span data-t="pf3">المياه خارج الأحواض من الري اليدوي، خاصة عند الانتقال من حوض إلى آخر</span></span></a></li>
+    </ul>
+    <dl class="cv-info">
+      <div class="pj"><dt data-t="hProj">المشروع</dt><dd lang="en" dir="ltr">Softscape Works - Wonder Garden 2026 - Boulevard City</dd></div>
+      <div><dt data-t="iClient">العميل</dt><dd data-t="iClientV">صلة</dd></div>
+      <div><dt data-t="iCons">الاستشاري المشرف</dt><dd data-t="iConsV">دار الرياض</dd></div>
+      <div><dt data-t="iContr">المقاول</dt><dd data-t="iContrV">AITCO</dd></div>
+      <div><dt data-t="iScope">نطاق العمل</dt><dd data-t="iScopeV">أعمال الزراعة</dd></div>
+      <div><dt data-t="iPo">أمر الشراء</dt><dd class="num">PO-38748</dd></div>
+      <div><dt data-t="iLoc">الموقع</dt><dd data-t="iLocV">بوليفارد سيتي، الرياض</dd></div>
+    </dl>
+  </section>
+  <section class="garden" id="s-map" data-t-aria="gardenAria" aria-label="مخطط الحديقة ثلاثي الأبعاد">
+    <canvas id="g" tabindex="0" data-t-aria="gCanvasAria" aria-label="مشهد ثلاثي الأبعاد لمخطط الحديقة بأحواضه الـ42، وأحواض المدخل الأربعة بالتفصيل. اسحب للدوران وقرّب للتكبير، أو اختر الحوض من الأزرار فوق لوحة التفاصيل."></canvas>
+    <div class="pivot" id="pivot" aria-hidden="true"></div>
+    <div class="tags" id="tags"></div>
+    <div class="tags hots" id="hots"></div>
+    <div class="gtitle">
+      <h2 data-t="gardenH">أحواض المدخل</h2>
+      <p class="hint" id="hint" data-t="hint">اسحب للدوران، واضغط على حوض</p>
+    </div>
+    <div class="viewbtns">
+      <button class="viewbtn" id="home" type="button" data-t="home">المنظر العام</button>
+      <button class="viewbtn" id="whole" type="button" data-t="whole">المخطط كاملاً</button>
+    </div>
+    <aside class="hcard" id="hcard" role="dialog" hidden></aside>
+    <aside class="pcard" id="pcard" role="dialog" hidden></aside>
+    <footer class="dash" id="dash" data-t-aria="dashAria" aria-label="إنجاز AITCO في المشروع">
+      <div class="dash-row" id="dash-row">
+        <p class="dash-t" data-t="dashT">إنجاز AITCO في المشروع</p>
+        <button class="dash-more" id="dash-more" type="button" aria-expanded="false" aria-controls="dash-list"><span data-t="dashMore">المستندات</span> <span class="cnt num" id="doc-count">(9)</span></button>
+        <ul class="kpis">
+          <li><b class="num">42</b><span data-t="kPl">حوضاً منفذاً</span></li>
+          <li><b class="num">2,424</b><span data-t="kArea">م² تربة زراعية</span></li>
+          <li><b class="num">121</b><span data-t="kTrees">شجرة</span></li>
+          <li><b class="num">4</b><span data-t="kNcr">تقارير NCR مُقفلة</span></li>
+          <li><b class="num">7</b><span data-t="kWir">طلبات فحص وقّعها الاستشاري</span></li>
+          <li class="ab"><b class="num">A</b><span><span data-t="kAb">As-Built معتمد</span><span class="abd" data-t="kAbD">3 ديسمبر 2026</span></span></li>
+        </ul>
+      </div>
+      <div class="dash-list" id="dash-list" hidden></div>
+    </footer>
+    <div class="loader" id="loader" role="status" data-t="loading">جارٍ تجهيز المشهد</div>
+  </section>
+
+  <section class="sheet" id="sheet" data-t-aria="sheetAria" aria-label="تفاصيل الأحواض">
+    <div class="title">
+      <h2 class="sum-h" data-t="sumH">ملخص تشطيب الأعمال في الأحواض</h2>
+      <div class="chips" id="chips" role="group" data-t-aria="chipsAria" aria-label="اختر الحوض">
+        <button class="chip num" type="button" data-id="P01" aria-pressed="false">P01</button>
+        <button class="chip num" type="button" data-id="P02" aria-pressed="true">P02</button>
+        <button class="chip num" type="button" data-id="P03" aria-pressed="false">P03</button>
+        <button class="chip num" type="button" data-id="P06" aria-pressed="false">P06</button>
+      </div>
+    </div>
+    <nav class="jump" data-t-aria="navAria" aria-label="أقسام الصفحة">
+      <a href="#s-planter"><span class="no num" aria-hidden="true">1</span><span class="tl" data-t="s1">الحوض</span><span class="ts" aria-hidden="true" data-t="s1s">الحوض</span></a>
+      <a href="#s-layers"><span class="no num" aria-hidden="true">2</span><span class="tl" data-t="s2">استعراض الطبقات</span><span class="ts" aria-hidden="true" data-t="s2s">الطبقات</span></a>
+      <a href="#s-water"><span class="no num" aria-hidden="true">3</span><span class="tl" data-t="s3">مشهد الري</span><span class="ts" aria-hidden="true" data-t="s3s">الري</span></a>
+      <a href="#s-ncr"><span class="no num" aria-hidden="true">4</span><span class="tl" data-t="s4">تقارير NCR</span><span class="ts" aria-hidden="true" data-t="s4s">NCR</span></a>
+    </nav>
+
+    <section class="part" id="s-planter" aria-labelledby="h-planter">
+      <h3 id="h-planter"><span class="no num" aria-hidden="true">1</span><span data-t="s1">الحوض</span></h3>
+      <div class="pair">
+        <div class="model cut" id="cut">
+          <canvas id="d" tabindex="0" data-t-aria="cutAria" aria-label="مقطع ثلاثي الأبعاد من الحوض يُظهر طبقاته. اسحب أفقياً للتدوير."></canvas>
+          <div class="keys" id="keys" role="group" data-t-aria="keysAria" aria-label="طبقات الحوض"></div>
+        </div>
+        <figure class="photo" id="ph1" aria-live="polite">
+          <button type="button" class="frame"><img alt="" width="709" height="275"></button>
+          <figcaption><span class="k num"></span><span class="nm"></span><span class="sp"></span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="part" id="s-layers" aria-labelledby="h-layers">
+      <h3 id="h-layers"><span class="no num" aria-hidden="true">2</span><span data-t="s2">استعراض الطبقات</span></h3>
+      <div class="pair">
+        <div class="model persp" id="persp">
+          <img id="persp-img" src="img/layers_1600.webp?v=560248f2fa" srcset="img/layers_960.webp?v=560248f2fa 960w,img/layers_1600.webp?v=560248f2fa 1600w" sizes="(max-width: 760px) 100vw, 48vw" width="1600" height="1000" data-t-alt="perspAlt" alt="منظور مقطوع لجدار حوض: تربة زراعية بنباتات مزهرة فوق طبقة حصى، ومشمع أبيض يبطّن القاع ووجه الجدار حتى أسفل الغطاء، وماسورة تصريف تحت المشمع، وجدار بلوك بغطاء، وقاعدة أسفلت.">
+          <canvas id="persp-mask" aria-hidden="true"></canvas>
+          <div class="marks" id="marks" role="group" data-t-aria="keysAria" aria-label="طبقات الحوض"></div>
+        </div>
+        <figure class="photo" id="ph2" aria-live="polite">
+          <button type="button" class="frame"><img alt="" width="960" height="375"></button>
+          <figcaption><span class="k num"></span><span class="nm"></span><span class="sp"></span></figcaption>
+        </figure>
+      </div>
+      <ol class="lylist" id="lylist" data-t-aria="keysAria" aria-label="طبقات الحوض"></ol>
+    </section>
+
+    <section class="part" id="s-water" aria-labelledby="h-water">
+      <h3 id="h-water"><span class="no num" aria-hidden="true">3</span><span data-t="s3">مشهد الري</span></h3>
+      <p class="wnote" data-t="wNote">ملاحظات وجود مياه خارج الأحواض سببها الري اليدوي، خاصة عند الانتقال من حوض إلى آخر، ولا يوجد أي تسريب من داخل الأحواض.</p>
+      <div class="wview" id="wview">
+        <canvas id="w" tabindex="0" data-t-aria="wAria" aria-label="مشهد الري ثلاثي الأبعاد. اسحب أفقياً للدوران حول الحوض."></canvas>
+        <p class="wtag" id="wtag"></p>
+      </div>
+      <div class="control">
+        <button class="go" id="go" type="button" data-on="0" data-t="go">ري يدوي</button>
+        <div class="clock" id="clock-box" hidden>
+          <p id="clock" aria-live="off"></p>
+          <div class="track" aria-hidden="true"><i id="prog"></i></div>
+        </div>
+      </div>
+      <div class="wres" id="wres" hidden>
+        <ul class="vals" data-t-aria="valsAria" aria-label="قيم الري الثابتة">
+          <li><span class="vl" data-t="vMin">مدة الري</span><b class="num">10</b><span class="vu" data-t="vMinU">دقائق</span></li>
+          <li><span class="vl" data-t="vFlow">تدفق الخرطوم</span><b class="num">40</b><span class="vu" data-t="vFlowU">لتر في الدقيقة</span></li>
+          <li><span class="vl" data-t="vInt">تشرّب التربة</span><b class="num">25</b><span class="vu" data-t="vIntU">ملم في الساعة</span></li>
+        </ul>
+        <figure class="photo field">
+          <button type="button" class="frame" id="field-open"><img src="img/photos/water.webp?v=560248f2fa" width="760" height="874" data-t-alt="fieldAlt" alt="عامل يرش الماء بخرطوم برأس رش على حوض فيه عشب وزهور بيضاء، وغطاء الجدار مبتل."></button>
+          <figcaption><span class="nm" data-t="fieldT">صورة من الموقع</span><span class="sp" data-t="fieldCap">الري في الموقع، 20 ديسمبر 2026</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="part ncr-part" id="s-ncr" aria-labelledby="h-ncr">
+      <h3 id="h-ncr"><span class="no num" aria-hidden="true">4</span><span data-t="ncrH">تقارير NCR المُقفلة</span></h3>
+      <div class="ncr-box" id="ncr"></div>
+      <p class="ncr-foot" data-t="ncrFoot">أسماء المهندسين كما وردت في نماذج التقارير.</p>
+    </section>
+    <footer class="credit">
+      <p><span data-t="credit">من إعداد إدارة تقنية المعلومات والذكاء الاصطناعي</span><span class="sep" aria-hidden="true">|</span><b class="core" lang="en" dir="ltr">AITCO CORE</b></p>
+    </footer>
+  </section>
+</main>
+<nav class="pager" data-t-aria="pagerAria" aria-label="التنقل بين الشاشات">
+  <div class="pg-b">
+    <button type="button" class="pg pg-up" id="pg-up" data-t-aria="pgPrev" aria-label="الشاشة السابقة"></button>
+    <button type="button" class="pg pg-dn" id="pg-dn" data-t-aria="pgNext" aria-label="الشاشة التالية"></button>
+  </div>
+  <p class="pg-n" aria-hidden="true"><span class="pg-c num"><b id="pg-i">1</b>/6</span><span class="pg-t" id="pg-t">الملخص</span></p>
+</nav>
+<script type="module" src="js/page.js?v=560248f2fa"></script>
+<script type="module" src="js/main.js?v=560248f2fa" onerror="wgNo3d()"></script>
+</body>
+</html>
